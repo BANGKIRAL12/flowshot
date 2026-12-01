@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { strings } from '@/lib/strings'
@@ -19,9 +19,17 @@ type DialogProps = {
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
+  initialFocusRef?: RefObject<HTMLElement | null>
 }
 
-export function Dialog({ open, title, onClose, children, footer }: DialogProps) {
+export function Dialog({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+  initialFocusRef,
+}: DialogProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
@@ -47,8 +55,12 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
       panel ? Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)) : []
 
     const frame = requestAnimationFrame(() => {
+      const preferred = initialFocusRef?.current
       const [first] = getFocusable()
-      if (first) {
+
+      if (preferred) {
+        preferred.focus()
+      } else if (first) {
         first.focus()
       } else {
         panel?.focus()
@@ -98,7 +110,7 @@ export function Dialog({ open, title, onClose, children, footer }: DialogProps) 
       document.body.style.overflow = previousOverflow
       previouslyFocused.current?.focus()
     }
-  }, [open])
+  }, [open, initialFocusRef])
 
   if (!open) {
     return null
