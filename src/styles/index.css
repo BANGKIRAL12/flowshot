@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "./fonts.css";
+
+:root {
+  --bg: #FAF7F2;
+  --surface: #FFFFFF;
+  --surface-2: #F3EEE6;
+  --border: #E7DFD3;
+  --text: #292524;
+  --text-muted: #78716C;
+  --primary: #D97706;
+  --on-primary: #292524;
+  --secondary: #0F766E;
+  --accent: #BE123C;
+  --dot-grid: #E0D8CB;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #1C1917;
+  --surface: #292524;
+  --surface-2: #332E2B;
+  --border: #44403C;
+  --text: #F5F0E8;
+  --text-muted: #A8A29E;
+  --primary: #F59E0B;
+  --on-primary: #1C1917;
+  --secondary: #2DD4BF;
+  --accent: #FB7185;
+  --dot-grid: #3A3431;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-dot-grid: var(--dot-grid);
+
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.canvas-dots {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
