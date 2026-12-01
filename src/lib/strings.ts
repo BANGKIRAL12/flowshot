@@ -7,6 +7,10 @@ export const strings = {
   common: {
     kembaliKeBeranda: 'Kembali ke Beranda',
   },
+  proyek: {
+    tidakDitemukan: 'Proyek tidak ditemukan.',
+    salinanSuffix: ' (salinan)',
+  },
   tema: {
     label: 'Tema',
     terang: 'Terang',
