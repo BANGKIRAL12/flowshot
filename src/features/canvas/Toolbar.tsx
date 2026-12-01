@@ -1,0 +1,200 @@
+import type { ReactFlowInstance } from '@xyflow/react'
+import {
+  AlertCircle,
+  Check,
+  FolderPlus,
+  Hand,
+  LoaderCircle,
+  Maximize,
+  MousePointer2,
+  SquarePlus,
+  Workflow,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+
+import { useToast } from '@/app/Toast'
+import { strings } from '@/lib/strings'
+import { useProjectStore, type SaveStatus } from '@/store/projectStore'
+import type { AppEdge, AppNode } from '@/types/model'
+import { FIT_VIEW_PADDING, MAX_ZOOM, MIN_ZOOM, ZOOM_DURATION_MS } from './constants'
+
+type ToolbarProps = {
+  instance: ReactFlowInstance<AppNode, AppEdge> | null
+}
+
+type ToolButtonProps = {
+  label: string
+  icon: LucideIcon
+  onClick: () => void
+  active?: boolean
+  disabled?: boolean
+}
+
+const buttonClass =
+  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40'
+
+const statusLabel: Record<SaveStatus, string> = {
+  tersimpan: strings.editor.status.tersimpan,
+  menyimpan: strings.editor.status.menyimpan,
+  gagal: strings.editor.status.gagal,
+}
+
+function ToolButton({
+  label,
+  icon: Icon,
+  onClick,
+  active,
+  disabled = false,
+}: ToolButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={[
+        buttonClass,
+        active === true
+          ? 'bg-primary text-on-primary'
+          : 'text-text-muted hover:bg-surface-2 hover:text-text',
+      ].join(' ')}
+    >
+      <Icon size={16} aria-hidden="true" />
+    </button>
+  )
+}
+
+function Divider() {
+  return <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-border" />
+}
+
+export function Toolbar({ instance }: ToolbarProps) {
+  const { showToast } = useToast()
+  const mode = useProjectStore((state) => state.mode)
+  const setMode = useProjectStore((state) => state.setMode)
+  const viewport = useProjectStore((state) => state.viewport)
+  const saveStatus = useProjectStore((state) => state.saveStatus)
+  const isEmpty = useProjectStore((state) => state.nodes.length === 0)
+
+  const zoomPercent = Math.round(viewport.zoom * 100)
+  const atMinZoom = viewport.zoom <= MIN_ZOOM + 0.0001
+  const atMaxZoom = viewport.zoom >= MAX_ZOOM - 0.0001
+  const SaveIcon =
+    saveStatus === 'menyimpan' ? LoaderCircle : saveStatus === 'gagal' ? AlertCircle : Check
+  const saveIconClass =
+    saveStatus === 'gagal'
+      ? 'text-accent'
+      : saveStatus === 'menyimpan'
+        ? 'animate-spin text-primary'
+        : 'text-secondary'
+
+  const showSoon = () => {
+    showToast(strings.editor.toolbar.segera, 'info')
+  }
+
+  const zoomIn = () => {
+    void instance?.zoomIn({ duration: ZOOM_DURATION_MS })
+  }
+
+  const zoomOut = () => {
+    void instance?.zoomOut({ duration: ZOOM_DURATION_MS })
+  }
+
+  const fitView = () => {
+    if (instance === null || isEmpty) {
+      return
+    }
+
+    void instance.fitView({ padding: FIT_VIEW_PADDING, duration: ZOOM_DURATION_MS })
+  }
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={strings.editor.toolbar.wilayah}
+      className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[24px] border border-border bg-surface p-1.5 shadow-[0_2px_8px_rgba(120,80,20,.08)]"
+    >
+      <ToolButton
+        label={strings.editor.toolbar.tambahBlock}
+        icon={SquarePlus}
+        onClick={showSoon}
+      />
+      <ToolButton label={strings.editor.toolbar.tambahFlow} icon={Workflow} onClick={showSoon} />
+      <ToolButton label={strings.editor.toolbar.tambahFolder} icon={FolderPlus} onClick={showSoon} />
+
+      <Divider />
+
+      <div
+        role="group"
+        aria-label={strings.editor.toolbar.mode}
+        className="flex shrink-0 items-center gap-0.5"
+      >
+        <ToolButton
+          label={strings.editor.toolbar.modePilih}
+          icon={MousePointer2}
+          active={mode === 'pilih'}
+          onClick={() => setMode('pilih')}
+        />
+        <ToolButton
+          label={strings.editor.toolbar.modeTangan}
+          icon={Hand}
+          active={mode === 'tangan'}
+          onClick={() => setMode('tangan')}
+        />
+      </div>
+
+      <Divider />
+
+      <div
+        role="group"
+        aria-label={strings.editor.toolbar.tingkatZoom}
+        className="flex shrink-0 items-center gap-0.5"
+      >
+        <ToolButton
+          label={strings.editor.toolbar.perkecil}
+          icon={ZoomOut}
+          disabled={instance === null || atMinZoom}
+          onClick={zoomOut}
+        />
+        <span
+          title={strings.editor.toolbar.tingkatZoom}
+          className="w-12 text-center font-mono text-xs tabular-nums text-text-muted"
+        >
+          {zoomPercent}%
+        </span>
+        <ToolButton
+          label={strings.editor.toolbar.perbesar}
+          icon={ZoomIn}
+          disabled={instance === null || atMaxZoom}
+          onClick={zoomIn}
+        />
+      </div>
+
+      <ToolButton
+        label={strings.editor.toolbar.sesuaikan}
+        icon={Maximize}
+        disabled={instance === null}
+        onClick={fitView}
+      />
+
+      <Divider />
+
+      <div
+        role="status"
+        aria-live="polite"
+        title={strings.editor.status.label}
+        className={[
+          'flex shrink-0 items-center gap-1.5 px-2 text-xs',
+          saveStatus === 'gagal' ? 'text-accent' : 'text-text-muted',
+        ].join(' ')}
+      >
+        <SaveIcon size={14} aria-hidden="true" className={saveIconClass} />
+        <span>{statusLabel[saveStatus]}</span>
+      </div>
+    </div>
+  )
+}

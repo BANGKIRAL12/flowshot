@@ -1,15 +1,56 @@
 import { ArrowLeft, Layers } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 
 import { ThemeToggle } from '@/app/ThemeToggle'
+import { useToast } from '@/app/Toast'
 import { strings } from '@/lib/strings'
+import { useProjectStore } from '@/store/projectStore'
+import { CanvasView } from './CanvasView'
+import { useAutosave } from './useAutosave'
 
 type EditorPageProps = {
   projectId: string
 }
 
+function AutosaveController({ projectId }: { projectId: string }) {
+  useAutosave(projectId)
+  return null
+}
+
 export function EditorPage({ projectId }: EditorPageProps) {
+  const { showToast } = useToast()
+  const hydrate = useProjectStore((state) => state.hydrate)
+  const storeProjectId = useProjectStore((state) => state.projectId)
+  const loadStatus = useProjectStore((state) => state.loadStatus)
+  const hydratedProjectId = useRef<string | null>(null)
+
+  const ready = loadStatus === 'siap' && storeProjectId === projectId
+  const failed = loadStatus === 'galat' && storeProjectId === projectId
+
+  useEffect(() => {
+    if (hydratedProjectId.current === projectId) {
+      return
+    }
+
+    hydratedProjectId.current = projectId
+    void hydrate(projectId)
+  }, [hydrate, projectId])
+
+  useEffect(() => {
+    if (typeof navigator.storage?.persist === 'function') {
+      void navigator.storage.persist().catch(() => undefined)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (failed) {
+      showToast(strings.editor.toast.muatGagal, 'galat')
+    }
+  }, [failed, showToast])
+
   return (
     <div className="flex h-full flex-col bg-bg text-text">
+      <AutosaveController projectId={projectId} />
       <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <a
@@ -32,13 +73,31 @@ export function EditorPage({ projectId }: EditorPageProps) {
         <ThemeToggle />
       </header>
 
-      <main className="canvas-dots flex flex-1 items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-[16px] border border-border bg-surface p-6 text-center shadow-sm">
-          <h1 className="text-xl font-medium">{strings.editor.judul}</h1>
-          <p className="mt-2 text-sm text-text-muted">{strings.editor.deskripsi}</p>
-          <p className="mt-1 text-sm text-text-muted">{strings.editor.catatan}</p>
-        </div>
-      </main>
+      {ready ? (
+        <main className="relative min-h-0 flex-1">
+          <CanvasView />
+        </main>
+      ) : failed ? (
+        <main className="canvas-dots flex flex-1 items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-[16px] border border-border bg-surface p-6 text-center shadow-sm">
+            <h1 className="text-xl font-medium">{strings.editor.galat.judul}</h1>
+            <p className="mt-2 text-sm text-text-muted">{strings.editor.galat.deskripsi}</p>
+            <button
+              type="button"
+              onClick={() => void hydrate(projectId)}
+              className="mt-4 rounded-[10px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+            >
+              {strings.editor.galat.aksi}
+            </button>
+          </div>
+        </main>
+      ) : (
+        <main className="canvas-dots flex flex-1 items-center justify-center p-6">
+          <p role="status" className="text-sm text-text-muted">
+            {strings.editor.memuat}
+          </p>
+        </main>
+      )}
     </div>
   )
 }
