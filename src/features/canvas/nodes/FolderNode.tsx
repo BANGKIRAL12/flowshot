@@ -63,6 +63,7 @@ export function FolderNode({
   const nodes = useProjectStore((state) => state.nodes)
   const updateFolderData = useProjectStore((state) => state.updateFolderData)
   const deleteFolder = useProjectStore((state) => state.deleteFolder)
+  const recordHistory = useProjectStore((state) => state.recordHistory)
   const requestTitleEdit = useProjectStore((state) => state.requestTitleEdit)
   const isEditingTitle = useProjectStore((state) => state.titleEditNodeId === id)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -116,6 +117,7 @@ export function FolderNode({
         isVisible={selected}
         minWidth={minWidth}
         minHeight={minHeight}
+        onResizeStart={() => recordHistory()}
         color="var(--primary)"
         handleClassName="!h-2.5 !w-2.5 !rounded-[3px] !border-2 !border-primary !bg-surface"
         lineClassName="!border-primary"

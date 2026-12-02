@@ -7,7 +7,9 @@ import {
   LoaderCircle,
   Maximize,
   MousePointer2,
+  Redo2,
   SquarePlus,
+  Undo2,
   Workflow,
   ZoomIn,
   ZoomOut,
@@ -15,6 +17,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 
 import { strings } from '@/lib/strings'
+import { useHistoryStore } from '@/store/historyStore'
 import { useProjectStore, type SaveStatus } from '@/store/projectStore'
 import type { AppEdge, AppNode } from '@/types/model'
 import {
@@ -90,6 +93,10 @@ export function Toolbar({ instance }: ToolbarProps) {
   const addFlowNode = useProjectStore((state) => state.addFlowNode)
   const addFolderNode = useProjectStore((state) => state.addFolderNode)
   const requestTitleEdit = useProjectStore((state) => state.requestTitleEdit)
+  const undo = useProjectStore((state) => state.undo)
+  const redo = useProjectStore((state) => state.redo)
+  const canUndo = useHistoryStore((state) => state.past.length > 0)
+  const canRedo = useHistoryStore((state) => state.future.length > 0)
 
   const zoomPercent = Math.round(viewport.zoom * 100)
   const atMinZoom = viewport.zoom <= MIN_ZOOM + 0.0001
@@ -205,6 +212,27 @@ export function Toolbar({ instance }: ToolbarProps) {
           icon={Hand}
           active={mode === 'tangan'}
           onClick={() => setMode('tangan')}
+        />
+      </div>
+
+      <Divider />
+
+      <div
+        role="group"
+        aria-label={strings.editor.toolbar.riwayat}
+        className="flex shrink-0 items-center gap-0.5"
+      >
+        <ToolButton
+          label={strings.editor.toolbar.undo}
+          icon={Undo2}
+          disabled={!canUndo}
+          onClick={undo}
+        />
+        <ToolButton
+          label={strings.editor.toolbar.redo}
+          icon={Redo2}
+          disabled={!canRedo}
+          onClick={redo}
         />
       </div>
 

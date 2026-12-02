@@ -5,6 +5,7 @@ import {
   Panel,
   ReactFlow,
   type Connection,
+  type NodeMouseHandler,
   type OnBeforeDelete,
   type OnMove,
   type OnNodeDrag,
@@ -18,6 +19,7 @@ import '@xyflow/react/dist/style.css'
 import { useToast } from '@/app/Toast'
 import { useImageImport } from '@/features/import/useImageImport'
 import { strings } from '@/lib/strings'
+import { useHistoryStore } from '@/store/historyStore'
 import { useProjectStore } from '@/store/projectStore'
 import type { AppEdge, AppNode, DocViewport } from '@/types/model'
 import {
@@ -29,9 +31,26 @@ import {
 } from './constants'
 import { edgeTypes } from './edges/edgeTypes'
 import { FolderPanel } from './FolderPanel'
+import { NodeContextMenu } from './NodeContextMenu'
 import { nodeTypes } from './nodes/nodeTypes'
 import { PropertiesPanel } from './PropertiesPanel'
 import { Toolbar } from './Toolbar'
+
+type ContextMenuState = {
+  x: number
+  y: number
+  nodeIds: string[]
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT')
+  )
+}
 
 export function CanvasView() {
   const nodes = useProjectStore((state) => state.nodes)
@@ -45,8 +64,46 @@ export function CanvasView() {
   const [initialViewport] = useState<DocViewport>(() => ({
     ...useProjectStore.getState().viewport,
   }))
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const importImages = useImageImport()
   const { showToast } = useToast()
+
+  const closeContextMenu = useCallback(() => setContextMenu(null), [])
+
+  const handleNodeContextMenu = useCallback<NodeMouseHandler<AppNode>>(
+    (event, node) => {
+      event.preventDefault()
+
+      if (node.type === 'folder') {
+        return
+      }
+
+      const state = useProjectStore.getState()
+      const current = state.nodes.find((candidate) => candidate.id === node.id)
+
+      if (current === undefined) {
+        return
+      }
+
+      let nodeIds: string[]
+
+      if (current.selected) {
+        nodeIds = state.nodes
+          .filter((candidate) => candidate.selected && candidate.type !== 'folder')
+          .map((candidate) => candidate.id)
+      } else {
+        state.selectNode(node.id)
+        nodeIds = [node.id]
+      }
+
+      if (nodeIds.length === 0) {
+        nodeIds = [node.id]
+      }
+
+      setContextMenu({ x: event.clientX, y: event.clientY, nodeIds })
+    },
+    [],
+  )
 
   const handleInit = useCallback((reactFlowInstance: ReactFlowInstance<AppNode, AppEdge>) => {
     setInstance(reactFlowInstance)
@@ -83,6 +140,10 @@ export function CanvasView() {
     },
     [showToast],
   )
+
+  const handleNodeDragStart = useCallback<OnNodeDrag<AppNode>>(() => {
+    useProjectStore.getState().recordHistory()
+  }, [])
 
   const handleMove = useCallback<OnMove>(
     (_event, viewport) => {
@@ -190,10 +251,14 @@ export function CanvasView() {
   )
 
   const handleBeforeDelete = useCallback<OnBeforeDelete<AppNode, AppEdge>>(
-    async ({ nodes: nodesToDelete }) => {
+    async ({ nodes: nodesToDelete, edges: edgesToDelete }) => {
       if (nodesToDelete.some((node) => node.type === 'folder')) {
         showToast(strings.folder.hapusLewatTombol, 'info')
         return false
+      }
+
+      if (nodesToDelete.length > 0 || edgesToDelete.length > 0) {
+        useProjectStore.getState().recordHistory()
       }
 
       return true
@@ -261,6 +326,62 @@ export function CanvasView() {
     }
   }, [importImages, instance])
 
+  useEffect(() => {
+    const handleFocusIn = () => {
+      useHistoryStore.getState().resetCoalescing()
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isEditableTarget(event.target)) {
+        return
+      }
+
+      if (!event.ctrlKey && !event.metaKey) {
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      const state = useProjectStore.getState()
+
+      if (key === 'd') {
+        event.preventDefault()
+
+        const nodeIds = state.nodes
+          .filter((node) => node.selected && node.type !== 'folder')
+          .map((node) => node.id)
+
+        if (nodeIds.length > 0) {
+          state.duplicateNodes(nodeIds)
+        }
+        return
+      }
+
+      if (key === 'z') {
+        event.preventDefault()
+
+        if (event.shiftKey) {
+          state.redo()
+        } else {
+          state.undo()
+        }
+        return
+      }
+
+      if (key === 'y') {
+        event.preventDefault()
+        state.redo()
+      }
+    }
+
+    window.addEventListener('focusin', handleFocusIn)
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      window.removeEventListener('focusin', handleFocusIn)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
+
   return (
     <div
       className="relative h-full w-full bg-bg"
@@ -277,12 +398,15 @@ export function CanvasView() {
         onConnect={handleConnect}
         onInit={handleInit}
         onMove={handleMove}
+        onNodeDragStart={handleNodeDragStart}
         onNodeDragStop={handleNodeDragStop}
+        onNodeContextMenu={handleNodeContextMenu}
+        onPaneClick={closeContextMenu}
         onBeforeDelete={handleBeforeDelete}
         defaultViewport={initialViewport}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
-        panOnDrag
+        panOnDrag={mode === 'pilih' ? [1, 2] : true}
         panOnScroll
         panActivationKeyCode="Space"
         zoomOnScroll={false}
@@ -293,7 +417,8 @@ export function CanvasView() {
         connectionMode={ConnectionMode.Loose}
         deleteKeyCode={['Delete', 'Backspace']}
         elementsSelectable={mode === 'pilih'}
-        selectionOnDrag={false}
+        selectionOnDrag={mode === 'pilih'}
+        multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         preventScrolling
         className="h-full w-full"
       >
@@ -311,6 +436,15 @@ export function CanvasView() {
 
       <PropertiesPanel />
       <FolderPanel instance={instance} />
+
+      {contextMenu !== null ? (
+        <NodeContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          nodeIds={contextMenu.nodeIds}
+          onClose={closeContextMenu}
+        />
+      ) : null}
 
       {isEmpty ? (
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center p-6">

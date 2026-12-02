@@ -15,9 +15,16 @@ import {
   formatStepCode,
 } from '@/lib/ids'
 import {
+  useHistoryStore,
+  type HistorySnapshot,
+} from '@/store/historyStore'
+import {
   FLOW_NODE_WIDTH,
   FOLDER_DEFAULT_HEIGHT,
   FOLDER_DEFAULT_WIDTH,
+  FOLDER_MIN_HEIGHT,
+  FOLDER_MIN_WIDTH,
+  FOLDER_PADDING,
   SINGLE_NODE_WIDTH,
 } from '@/features/canvas/constants'
 import type {
@@ -26,10 +33,12 @@ import type {
   DocCounters,
   DocViewport,
   FlowData,
+  FlowNode,
   FlowStep,
   FolderData,
   ProjectDoc,
   SingleData,
+  SingleNode,
 } from '@/types/model'
 
 export type CanvasMode = 'pilih' | 'tangan'
@@ -87,6 +96,12 @@ export type ProjectStore = {
   addEdge: (connection: Connection) => string
   updateEdgeLabel: (edgeId: string, label: string) => void
   removeNode: (nodeId: string) => void
+  deleteNodes: (nodeIds: string[]) => void
+  duplicateNodes: (nodeIds: string[]) => void
+  moveNodesToFolder: (nodeIds: string[], folderId: string | null) => void
+  recordHistory: (coalesceKey?: string) => void
+  undo: () => void
+  redo: () => void
   clearSelection: () => void
   requestTitleEdit: (nodeId: string | null) => void
 }
@@ -110,6 +125,87 @@ function orderNodes(nodes: AppNode[]): AppNode[] {
   ]
 }
 
+const DUPLICATE_OFFSET = 32
+
+function cloneNode(node: AppNode): AppNode {
+  return {
+    ...structuredClone(node),
+    position: { ...node.position },
+    style: node.style === undefined ? undefined : { ...node.style },
+    dragging: false,
+  } as AppNode
+}
+
+function snapshotState(
+  state: Pick<ProjectStore, 'nodes' | 'edges' | 'counters'>,
+): HistorySnapshot {
+  return {
+    nodes: state.nodes.map(cloneNode),
+    edges: state.edges.map((edge) => ({
+      ...edge,
+      data: { ...edge.data },
+    })),
+    counters: { ...state.counters },
+  }
+}
+
+function textCoalesceKey(nodeId: string, kind: string, patch: object): string | undefined {
+  const keys = Object.keys(patch).sort()
+
+  if (
+    keys.length === 0 ||
+    keys.some((key) => key !== 'title' && key !== 'description')
+  ) {
+    return undefined
+  }
+
+  return `${kind}:${nodeId}:${keys.join('+')}`
+}
+
+function estimateWidth(node: AppNode): number {
+  if (node.measured?.width !== undefined) {
+    return node.measured.width
+  }
+
+  if (typeof node.width === 'number') {
+    return node.width
+  }
+
+  const styleWidth = node.style?.width
+
+  if (typeof styleWidth === 'number') {
+    return styleWidth
+  }
+
+  if (node.type === 'single') {
+    return SINGLE_NODE_WIDTH
+  }
+
+  return node.type === 'flow' ? FLOW_NODE_WIDTH : FOLDER_DEFAULT_WIDTH
+}
+
+function estimateHeight(node: AppNode): number {
+  if (node.measured?.height !== undefined) {
+    return node.measured.height
+  }
+
+  if (typeof node.height === 'number') {
+    return node.height
+  }
+
+  const styleHeight = node.style?.height
+
+  if (typeof styleHeight === 'number') {
+    return styleHeight
+  }
+
+  if (node.type === 'folder') {
+    return FOLDER_DEFAULT_HEIGHT
+  }
+
+  return node.type === 'single' ? 260 : 300
+}
+
 export function buildProjectDoc(state: ProjectStore): ProjectDoc | null {
   if (state.projectId === null) {
     return null
@@ -124,7 +220,24 @@ export function buildProjectDoc(state: ProjectStore): ProjectDoc | null {
   }
 }
 
-export const useProjectStore = create<ProjectStore>((set, get) => ({
+export const useProjectStore = create<ProjectStore>((set, get) => {
+  const recordBefore = (coalesceKey?: string) => {
+    const state = get()
+
+    if (state.loadStatus !== 'siap') {
+      return
+    }
+
+    const history = useHistoryStore.getState()
+
+    if (coalesceKey !== undefined && history.coalesceKey === coalesceKey) {
+      return
+    }
+
+    history.record(snapshotState(state), coalesceKey)
+  }
+
+  return {
   projectId: null,
   nodes: [],
   edges: [],
@@ -137,6 +250,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   titleEditNodeId: null,
 
   hydrate: async (projectId) => {
+    useHistoryStore.getState().clear()
     set({
       projectId,
       nodes: [],
@@ -235,6 +349,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   addSingleNode: (position, options = {}) => {
     const id = createUuid()
+    recordBefore()
 
     set((state) => {
       const counter = state.counters.block + 1
@@ -272,7 +387,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     return id
   },
 
-  updateSingleData: (nodeId, patch) =>
+  updateSingleData: (nodeId, patch) => {
+    recordBefore(textCoalesceKey(nodeId, 'single', patch))
+
     set((state) => ({
       nodes: state.nodes.map((node) =>
         node.id === nodeId && node.type === 'single'
@@ -281,10 +398,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
-    })),
+    }))
+  },
 
   addFlowNode: (position, options = {}) => {
     const id = createUuid()
+    recordBefore()
 
     set((state) => {
       const counter = state.counters.block + 1
@@ -320,7 +439,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     return id
   },
 
-  updateFlowData: (nodeId, patch) =>
+  updateFlowData: (nodeId, patch) => {
+    recordBefore(textCoalesceKey(nodeId, 'flow', patch))
+
     set((state) => ({
       nodes: state.nodes.map((node) =>
         node.id === nodeId && node.type === 'flow'
@@ -329,10 +450,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
-    })),
+    }))
+  },
 
   addFolderNode: (position, options = {}) => {
     const id = createUuid()
+    recordBefore()
 
     set((state) => {
       const counter = state.counters.folder + 1
@@ -368,7 +491,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     return id
   },
 
-  updateFolderData: (nodeId, patch) =>
+  updateFolderData: (nodeId, patch) => {
+    recordBefore(textCoalesceKey(nodeId, 'folder', patch))
+
     set((state) => ({
       nodes: state.nodes.map((node) =>
         node.id === nodeId && node.type === 'folder'
@@ -377,7 +502,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
-    })),
+    }))
+  },
 
   setNodeParent: (nodeId, folderId, position) =>
     set((state) => {
@@ -423,7 +549,17 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       }
     }),
 
-  deleteFolder: (folderId, mode) =>
+  deleteFolder: (folderId, mode) => {
+    const target = get().nodes.find(
+      (node) => node.id === folderId && node.type === 'folder',
+    )
+
+    if (target === undefined) {
+      return
+    }
+
+    recordBefore()
+
     set((state) => {
       const folder = state.nodes.find(
         (node) => node.id === folderId && node.type === 'folder',
@@ -472,7 +608,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         revision: state.revision + 1,
         saveStatus: 'menyimpan',
       }
-    }),
+    })
+  },
 
   selectNode: (nodeId) =>
     set((state) => ({
@@ -480,12 +617,22 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       edges: state.edges.map((edge) => ({ ...edge, selected: false })),
     })),
 
-  addFlowSteps: (nodeId, assetIds) =>
-    set((state) => {
-      if (assetIds.length === 0) {
-        return state
-      }
+  addFlowSteps: (nodeId, assetIds) => {
+    if (assetIds.length === 0) {
+      return
+    }
 
+    const target = get().nodes.find(
+      (node) => node.id === nodeId && node.type === 'flow',
+    )
+
+    if (target === undefined) {
+      return
+    }
+
+    recordBefore()
+
+    set((state) => {
       let changed = false
       const nodes = state.nodes.map((node) => {
         if (node.id !== nodeId || node.type !== 'flow') {
@@ -520,9 +667,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         revision: state.revision + 1,
         saveStatus: 'menyimpan',
       }
-    }),
+    })
+  },
 
-  updateFlowStepLabel: (nodeId, stepId, label) =>
+  updateFlowStepLabel: (nodeId, stepId, label) => {
+    recordBefore(`step:${nodeId}:${stepId}`)
+
     set((state) => ({
       nodes: state.nodes.map((node) =>
         node.id === nodeId && node.type === 'flow'
@@ -539,7 +689,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
-    })),
+    }))
+  },
 
   moveFlowStep: (nodeId, stepId, direction) => {
     const node = get().nodes.find(
@@ -559,7 +710,28 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     get().moveFlowStepTo(nodeId, stepId, from + direction)
   },
 
-  moveFlowStepTo: (nodeId, stepId, targetIndex) =>
+  moveFlowStepTo: (nodeId, stepId, targetIndex) => {
+    const target = get().nodes.find(
+      (node) => node.id === nodeId && node.type === 'flow',
+    )
+
+    if (target === undefined || target.type !== 'flow') {
+      return
+    }
+
+    const currentIndex = target.data.steps.findIndex((step) => step.id === stepId)
+
+    if (
+      currentIndex === -1 ||
+      targetIndex < 0 ||
+      targetIndex >= target.data.steps.length ||
+      currentIndex === targetIndex
+    ) {
+      return
+    }
+
+    recordBefore()
+
     set((state) => {
       let changed = false
       const nodes = state.nodes.map((node) => {
@@ -595,9 +767,24 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         revision: state.revision + 1,
         saveStatus: 'menyimpan',
       }
-    }),
+    })
+  },
 
-  removeFlowStep: (nodeId, stepId) =>
+  removeFlowStep: (nodeId, stepId) => {
+    const target = get().nodes.find(
+      (node) => node.id === nodeId && node.type === 'flow',
+    )
+
+    if (
+      target === undefined ||
+      target.type !== 'flow' ||
+      !target.data.steps.some((step) => step.id === stepId)
+    ) {
+      return
+    }
+
+    recordBefore()
+
     set((state) => {
       let changed = false
       const nodes = state.nodes.map((node) => {
@@ -624,10 +811,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         revision: state.revision + 1,
         saveStatus: 'menyimpan',
       }
-    }),
+    })
+  },
 
   addEdge: (connection) => {
     const id = createUuid()
+    recordBefore()
 
     set((state) => {
       const edge: AppEdge = {
@@ -654,23 +843,307 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     return id
   },
 
-  updateEdgeLabel: (edgeId, label) =>
+  updateEdgeLabel: (edgeId, label) => {
+    recordBefore(`edge:${edgeId}`)
+
     set((state) => ({
       edges: state.edges.map((edge) =>
         edge.id === edgeId ? { ...edge, data: { ...edge.data, label } } : edge,
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
-    })),
+    }))
+  },
 
-  removeNode: (nodeId) =>
+  removeNode: (nodeId) => {
+    const target = get().nodes.find((node) => node.id === nodeId)
+
+    if (target === undefined) {
+      return
+    }
+
+    recordBefore()
+
     set((state) => ({
       nodes: state.nodes.filter((node) => node.id !== nodeId),
-      edges: state.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
-      titleEditNodeId: state.titleEditNodeId === nodeId ? null : state.titleEditNodeId,
+      edges: state.edges.filter(
+        (edge) => edge.source !== nodeId && edge.target !== nodeId,
+      ),
+      titleEditNodeId:
+        state.titleEditNodeId === nodeId ? null : state.titleEditNodeId,
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
-    })),
+    }))
+  },
+
+  deleteNodes: (nodeIds) => {
+    const state = get()
+    const idSet = new Set(nodeIds)
+    const targets = state.nodes.filter(
+      (node) => idSet.has(node.id) && node.type !== 'folder',
+    )
+
+    if (targets.length === 0) {
+      return
+    }
+
+    recordBefore()
+
+    const removed = new Set(targets.map((node) => node.id))
+
+    set((current) => ({
+      nodes: current.nodes.filter((node) => !removed.has(node.id)),
+      edges: current.edges.filter(
+        (edge) => !removed.has(edge.source) && !removed.has(edge.target),
+      ),
+      titleEditNodeId:
+        current.titleEditNodeId !== null && removed.has(current.titleEditNodeId)
+          ? null
+          : current.titleEditNodeId,
+      revision: current.revision + 1,
+      saveStatus: 'menyimpan',
+    }))
+  },
+
+  duplicateNodes: (nodeIds) => {
+    const state = get()
+    const idSet = new Set(nodeIds)
+    const sources = state.nodes.filter(
+      (node): node is SingleNode | FlowNode =>
+        idSet.has(node.id) && node.type !== 'folder',
+    )
+
+    if (sources.length === 0) {
+      return
+    }
+
+    recordBefore()
+
+    let counter = state.counters.block
+    const idMap = new Map<string, string>()
+
+    const duplicates = sources.map<AppNode>((source) => {
+      counter += 1
+      const id = createUuid()
+      idMap.set(source.id, id)
+      const code = formatBlockCode(counter)
+      const position = {
+        x: source.position.x + DUPLICATE_OFFSET,
+        y: source.position.y + DUPLICATE_OFFSET,
+      }
+
+      if (source.type === 'single') {
+        return {
+          ...structuredClone(source),
+          id,
+          position,
+          selected: true,
+          dragging: false,
+          data: { ...structuredClone(source.data), code },
+        }
+      }
+
+      return {
+        ...structuredClone(source),
+        id,
+        position,
+        selected: true,
+        dragging: false,
+        data: {
+          ...structuredClone(source.data),
+          code,
+          steps: source.data.steps.map((step, index) => ({
+            ...step,
+            id: createUuid(),
+            code: formatStepCode(code, index + 1),
+          })),
+        },
+      }
+    })
+
+    const duplicateEdges = state.edges
+      .filter((edge) => idMap.has(edge.source) && idMap.has(edge.target))
+      .map<AppEdge>((edge) => ({
+        ...structuredClone(edge),
+        id: createUuid(),
+        source: idMap.get(edge.source) ?? edge.source,
+        target: idMap.get(edge.target) ?? edge.target,
+        selected: false,
+      }))
+
+    set((current) => ({
+      nodes: orderNodes([
+        ...current.nodes.map((node) =>
+          node.selected ? { ...node, selected: false } : node,
+        ),
+        ...duplicates,
+      ]),
+      edges: [
+        ...current.edges.map((edge) =>
+          edge.selected ? { ...edge, selected: false } : edge,
+        ),
+        ...duplicateEdges,
+      ],
+      counters: { ...current.counters, block: counter },
+      titleEditNodeId: null,
+      revision: current.revision + 1,
+      saveStatus: 'menyimpan',
+    }))
+  },
+
+  moveNodesToFolder: (nodeIds, folderId) => {
+    const state = get()
+    const idSet = new Set(nodeIds)
+    const targets = state.nodes.filter(
+      (node) => idSet.has(node.id) && node.type !== 'folder',
+    )
+
+    if (targets.length === 0) {
+      return
+    }
+
+    const targetFolder =
+      folderId === null
+        ? undefined
+        : state.nodes.find(
+            (node) => node.id === folderId && node.type === 'folder',
+          )
+
+    if (folderId !== null && targetFolder === undefined) {
+      return
+    }
+
+    if (targets.every((node) => (node.parentId ?? null) === folderId)) {
+      return
+    }
+
+    recordBefore()
+
+    set((current) => {
+      const nodes = current.nodes.map((node) => {
+        if (!idSet.has(node.id) || node.type === 'folder') {
+          return node
+        }
+
+        const parentFolder =
+          node.parentId === undefined
+            ? undefined
+            : current.nodes.find(
+                (candidate) =>
+                  candidate.id === node.parentId && candidate.type === 'folder',
+              )
+
+        const absolute = {
+          x: node.position.x + (parentFolder?.position.x ?? 0),
+          y: node.position.y + (parentFolder?.position.y ?? 0),
+        }
+
+        const position =
+          folderId === null
+            ? absolute
+            : {
+                x: absolute.x - (targetFolder?.position.x ?? 0),
+                y: absolute.y - (targetFolder?.position.y ?? 0),
+              }
+
+        return { ...node, parentId: folderId ?? undefined, position }
+      })
+
+      let nextNodes = nodes
+
+      if (folderId !== null) {
+        const folder = nodes.find(
+          (node) => node.id === folderId && node.type === 'folder',
+        )
+
+        if (folder !== undefined && folder.type === 'folder') {
+          const children = nodes.filter(
+            (node) => node.parentId === folderId && node.type !== 'folder',
+          )
+          let width = folder.width ?? FOLDER_DEFAULT_WIDTH
+          let height = folder.height ?? FOLDER_DEFAULT_HEIGHT
+
+          for (const child of children) {
+            width = Math.max(
+              width,
+              child.position.x + estimateWidth(child) + FOLDER_PADDING,
+            )
+            height = Math.max(
+              height,
+              child.position.y + estimateHeight(child) + FOLDER_PADDING,
+            )
+          }
+
+          width = Math.max(width, FOLDER_MIN_WIDTH)
+          height = Math.max(height, FOLDER_MIN_HEIGHT)
+
+          nextNodes = nodes.map((node) =>
+            node.id === folderId ? { ...node, width, height } : node,
+          )
+        }
+      }
+
+      return {
+        nodes: orderNodes(nextNodes),
+        revision: current.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    })
+  },
+
+  recordHistory: (coalesceKey) => recordBefore(coalesceKey),
+
+  undo: () => {
+    const state = get()
+
+    if (state.loadStatus !== 'siap') {
+      return
+    }
+
+    const previous = useHistoryStore.getState().undo(snapshotState(state))
+
+    if (previous === null) {
+      return
+    }
+
+    set({
+      nodes: previous.nodes,
+      edges: previous.edges,
+      counters: {
+        folder: Math.max(state.counters.folder, previous.counters.folder),
+        block: Math.max(state.counters.block, previous.counters.block),
+      },
+      titleEditNodeId: null,
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })
+  },
+
+  redo: () => {
+    const state = get()
+
+    if (state.loadStatus !== 'siap') {
+      return
+    }
+
+    const next = useHistoryStore.getState().redo(snapshotState(state))
+
+    if (next === null) {
+      return
+    }
+
+    set({
+      nodes: next.nodes,
+      edges: next.edges,
+      counters: {
+        folder: Math.max(state.counters.folder, next.counters.folder),
+        block: Math.max(state.counters.block, next.counters.block),
+      },
+      titleEditNodeId: null,
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })
+  },
 
   clearSelection: () =>
     set((state) => {
@@ -686,4 +1159,5 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     }),
 
   requestTitleEdit: (nodeId) => set({ titleEditNodeId: nodeId }),
-}))
+  }
+})
