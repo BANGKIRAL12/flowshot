@@ -92,6 +92,14 @@ export function listProjects(): Promise<Project[]> {
   return db.projects.orderBy('updatedAt').reverse().toArray()
 }
 
+export function getProject(projectId: string): Promise<Project | undefined> {
+  return db.projects.get(projectId)
+}
+
+export function getAssets(assetIds: readonly string[]): Promise<(Asset | undefined)[]> {
+  return db.assets.bulkGet([...assetIds])
+}
+
 export async function renameProject(projectId: string, name: string): Promise<void> {
   await db.projects.update(projectId, { name, updatedAt: Date.now() })
 }

@@ -2,6 +2,7 @@ import type { ReactFlowInstance } from '@xyflow/react'
 import {
   AlertCircle,
   Check,
+  Download,
   FolderPlus,
   Hand,
   LoaderCircle,
@@ -38,6 +39,7 @@ import {
 type ToolbarProps = {
   instance: ReactFlowInstance<AppNode, AppEdge> | null
   onSearch: () => void
+  onExport: () => void
 }
 
 type ToolButtonProps = {
@@ -88,7 +90,7 @@ function Divider() {
   return <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-border" />
 }
 
-export function Toolbar({ instance, onSearch }: ToolbarProps) {
+export function Toolbar({ instance, onSearch, onExport }: ToolbarProps) {
   const mode = useProjectStore((state) => state.mode)
   const setMode = useProjectStore((state) => state.setMode)
   const viewport = useProjectStore((state) => state.viewport)
@@ -281,6 +283,13 @@ export function Toolbar({ instance, onSearch }: ToolbarProps) {
         label={strings.editor.toolbar.cari}
         icon={Search}
         onClick={onSearch}
+      />
+
+      <ToolButton
+        label={strings.editor.toolbar.ekspor}
+        icon={Download}
+        disabled={isEmpty}
+        onClick={onExport}
       />
 
       <Divider />

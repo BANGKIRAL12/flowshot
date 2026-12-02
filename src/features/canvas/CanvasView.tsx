@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState, type DragEvent } from 'react'
 import '@xyflow/react/dist/style.css'
 
 import { useToast } from '@/app/Toast'
+import { ExportDialog } from '@/features/export/ExportDialog'
 import { useImageImport } from '@/features/import/useImageImport'
 import { PreviewModal } from '@/features/preview/PreviewModal'
 import { SearchDialog } from '@/features/search/SearchDialog'
@@ -89,6 +90,7 @@ export function CanvasView() {
   }))
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const importImages = useImageImport()
   const { showToast } = useToast()
 
@@ -462,8 +464,12 @@ export function CanvasView() {
   }, [])
 
   const handleExport = useCallback(() => {
-    showToast(strings.editor.toolbar.segera, 'info')
-  }, [showToast])
+    if (useProjectStore.getState().nodes.length === 0) {
+      return
+    }
+
+    setExportOpen(true)
+  }, [])
 
   const handleFitView = useCallback(() => {
     if (instance === null || useProjectStore.getState().nodes.length === 0) {
@@ -586,7 +592,7 @@ export function CanvasView() {
         ) : null}
 
         <Panel position="top-center" className="max-w-[calc(100vw-2rem)]">
-          <Toolbar instance={instance} onSearch={handleSearch} />
+          <Toolbar instance={instance} onSearch={handleSearch} onExport={handleExport} />
         </Panel>
       </ReactFlow>
 
@@ -598,6 +604,7 @@ export function CanvasView() {
         onClose={() => setSearchOpen(false)}
         instance={instance}
       />
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
 
       {contextMenu !== null ? (
         <NodeContextMenu
