@@ -113,6 +113,14 @@ export const strings = {
     memuatMedia: 'Memuat media…',
     hapusBlock: 'Hapus block',
   },
+  edge: {
+    label: 'Label panah',
+    labelPlaceholder: 'Label…',
+    editHint: 'Klik dua kali untuk mengubah label',
+    selfLoop: 'Panah tidak boleh menyambung ke block yang sama.',
+    duplikat: 'Panah ini sudah ada.',
+    hanyaAntarBlock: 'Panah hanya boleh antar block.',
+  },
   properti: {
     judul: 'Properti',
     kode: 'Kode',

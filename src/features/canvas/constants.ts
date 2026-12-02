@@ -6,3 +6,4 @@ export const SINGLE_NODE_WIDTH = 280
 export const IMPORT_GAP = 40
 export const MAX_TITLE_LENGTH = 80
 export const MAX_DESCRIPTION_LENGTH = 2000
+export const MAX_EDGE_LABEL_LENGTH = 60

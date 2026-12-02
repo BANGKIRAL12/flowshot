@@ -18,8 +18,6 @@ const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
 const sourceHandleClass =
   '!h-2.5 !w-2.5 !border-2 !border-primary !bg-surface !opacity-70 transition-opacity hover:!opacity-100'
 
-const targetHandleClass = '!h-3 !w-3 !border-0 !bg-transparent !opacity-0'
-
 export function SingleNode({
   id,
   data,
@@ -99,13 +97,9 @@ export function SingleNode({
         selected ? 'border-primary ring-2 ring-primary' : 'border-border',
       ].join(' ')}
     >
-      <Handle type="target" position={Position.Top} id="top" className={targetHandleClass} />
       <Handle type="source" position={Position.Top} id="top" className={sourceHandleClass} />
-      <Handle type="target" position={Position.Right} id="right" className={targetHandleClass} />
       <Handle type="source" position={Position.Right} id="right" className={sourceHandleClass} />
-      <Handle type="target" position={Position.Bottom} id="bottom" className={targetHandleClass} />
       <Handle type="source" position={Position.Bottom} id="bottom" className={sourceHandleClass} />
-      <Handle type="target" position={Position.Left} id="left" className={targetHandleClass} />
       <Handle type="source" position={Position.Left} id="left" className={sourceHandleClass} />
 
       <div className="flex items-center justify-between px-3 pt-2">

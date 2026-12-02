@@ -1,4 +1,10 @@
-import type { OnEdgesChange, OnNodesChange, Viewport, XYPosition } from '@xyflow/react'
+import type {
+  Connection,
+  OnEdgesChange,
+  OnNodesChange,
+  Viewport,
+  XYPosition,
+} from '@xyflow/react'
 import { create } from 'zustand'
 
 import { loadDoc } from '@/db/repo'
@@ -42,6 +48,8 @@ export type ProjectStore = {
   setSaveStatus: (saveStatus: SaveStatus) => void
   addSingleNode: (position: XYPosition, options?: NewSingleOptions) => string
   updateSingleData: (nodeId: string, patch: Partial<SingleData>) => void
+  addEdge: (connection: Connection) => string
+  updateEdgeLabel: (edgeId: string, label: string) => void
   removeNode: (nodeId: string) => void
   clearSelection: () => void
   requestTitleEdit: (nodeId: string | null) => void
@@ -104,7 +112,11 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
       set({
         nodes: doc.nodes,
-        edges: doc.edges,
+        edges: doc.edges.map((edge) => ({
+          ...edge,
+          type: edge.type ?? 'flow',
+          data: { label: edge.data?.label ?? '' },
+        })),
         viewport: doc.viewport,
         counters: doc.counters,
         loadStatus: 'siap',
@@ -214,6 +226,43 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         node.id === nodeId && node.type === 'single'
           ? { ...node, data: { ...node.data, ...patch } }
           : node,
+      ),
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })),
+
+  addEdge: (connection) => {
+    const id = createUuid()
+
+    set((state) => {
+      const edge: AppEdge = {
+        id,
+        type: 'flow',
+        source: connection.source,
+        target: connection.target,
+        sourceHandle: connection.sourceHandle,
+        targetHandle: connection.targetHandle,
+        data: { label: '' },
+        selected: true,
+      }
+
+      return {
+        edges: [...state.edges.map((current) => ({ ...current, selected: false })), edge],
+        nodes: state.nodes.map((node) =>
+          node.selected ? { ...node, selected: false } : node,
+        ),
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    })
+
+    return id
+  },
+
+  updateEdgeLabel: (edgeId, label) =>
+    set((state) => ({
+      edges: state.edges.map((edge) =>
+        edge.id === edgeId ? { ...edge, data: { ...edge.data, label } } : edge,
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',

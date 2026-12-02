@@ -1,8 +1,10 @@
 import {
   Background,
   BackgroundVariant,
+  ConnectionMode,
   Panel,
   ReactFlow,
+  type Connection,
   type OnMove,
   type ReactFlowInstance,
 } from '@xyflow/react'
@@ -10,11 +12,13 @@ import { useCallback, useEffect, useState, type DragEvent } from 'react'
 
 import '@xyflow/react/dist/style.css'
 
+import { useToast } from '@/app/Toast'
 import { useImageImport } from '@/features/import/useImageImport'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
 import type { AppEdge, AppNode, DocViewport } from '@/types/model'
 import { MAX_ZOOM, MIN_ZOOM } from './constants'
+import { edgeTypes } from './edges/edgeTypes'
 import { nodeTypes } from './nodes/nodeTypes'
 import { PropertiesPanel } from './PropertiesPanel'
 import { Toolbar } from './Toolbar'
@@ -32,10 +36,43 @@ export function CanvasView() {
     ...useProjectStore.getState().viewport,
   }))
   const importImages = useImageImport()
+  const { showToast } = useToast()
 
   const handleInit = useCallback((reactFlowInstance: ReactFlowInstance<AppNode, AppEdge>) => {
     setInstance(reactFlowInstance)
   }, [])
+
+  const handleConnect = useCallback(
+    (connection: Connection) => {
+      const { source, target } = connection
+
+      if (source === target) {
+        showToast(strings.edge.selfLoop, 'galat')
+        return
+      }
+
+      const state = useProjectStore.getState()
+      const sourceNode = state.nodes.find((node) => node.id === source)
+      const targetNode = state.nodes.find((node) => node.id === target)
+
+      if (sourceNode === undefined || targetNode === undefined) {
+        return
+      }
+
+      if (sourceNode.type === 'folder' || targetNode.type === 'folder') {
+        showToast(strings.edge.hanyaAntarBlock, 'galat')
+        return
+      }
+
+      if (state.edges.some((edge) => edge.source === source && edge.target === target)) {
+        showToast(strings.edge.duplikat, 'galat')
+        return
+      }
+
+      state.addEdge(connection)
+    },
+    [showToast],
+  )
 
   const handleMove = useCallback<OnMove>(
     (_event, viewport) => {
@@ -115,8 +152,10 @@ export function CanvasView() {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onConnect={handleConnect}
         onInit={handleInit}
         onMove={handleMove}
         defaultViewport={initialViewport}
@@ -129,7 +168,9 @@ export function CanvasView() {
         zoomOnPinch
         zoomActivationKeyCode={['Control', 'Meta']}
         nodesDraggable={mode === 'pilih'}
-        nodesConnectable={false}
+        nodesConnectable={mode === 'pilih'}
+        connectionMode={ConnectionMode.Loose}
+        deleteKeyCode={['Delete', 'Backspace']}
         elementsSelectable={mode === 'pilih'}
         selectionOnDrag={false}
         preventScrolling
