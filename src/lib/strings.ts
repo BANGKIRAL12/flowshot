@@ -92,6 +92,7 @@ export const strings = {
       perbesar: 'Perbesar',
       sesuaikan: 'Sesuaikan konten',
       tingkatZoom: 'Tingkat zoom',
+      cari: 'Cari block',
       pengaturan: 'Pengaturan',
       segera: 'Fitur ini segera hadir.',
     },
@@ -104,6 +105,28 @@ export const strings = {
     toast: {
       muatGagal: 'Gagal memuat proyek.',
       simpanGagal: 'Gagal menyimpan perubahan. Coba lagi.',
+    },
+  },
+  tag: {
+    label: 'Tag',
+    placeholder: 'Tambah tag…',
+    hapus: (tag: string) => `Hapus tag ${tag}`,
+    petunjuk: 'Tekan Enter atau koma. Maksimal 10 tag, 24 karakter.',
+    batas: (jumlah: number) => `${jumlah}/10 tag`,
+  },
+  pencarian: {
+    judul: 'Cari block',
+    placeholder: 'Cari kode, judul, deskripsi, tag, atau label…',
+    wilayah: 'Hasil pencarian block',
+    kosong: 'Tidak ada block yang cocok',
+    petunjuk: 'Ketik untuk mencari block.',
+    tanpaJudul: 'Tanpa judul',
+    field: {
+      kode: 'Kode',
+      judul: 'Judul',
+      deskripsi: 'Deskripsi',
+      tag: 'Tag',
+      label: 'Langkah',
     },
   },
   block: {

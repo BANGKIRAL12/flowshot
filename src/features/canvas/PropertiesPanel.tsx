@@ -9,6 +9,7 @@ import {
   MAX_STEP_LABEL_LENGTH,
   MAX_TITLE_LENGTH,
 } from './constants'
+import { TagInput } from './Tags'
 import { useAssetThumbUrl } from './useAssetThumbUrl'
 
 const ACCEPT_MEDIA =
@@ -44,6 +45,14 @@ export function PropertiesPanel() {
       updateSingleData(selected.id, patch)
     } else {
       updateFlowData(selected.id, patch)
+    }
+  }
+
+  const updateTags = (tags: string[]) => {
+    if (selected.type === 'single') {
+      updateSingleData(selected.id, { tags })
+    } else {
+      updateFlowData(selected.id, { tags })
     }
   }
 
@@ -119,6 +128,8 @@ export function PropertiesPanel() {
             className={[fieldClass, 'resize-none'].join(' ')}
           />
         </label>
+
+        <TagInput tags={selected.data.tags} onChange={updateTags} />
 
         {selected.type === 'single' ? (
           <div className="flex flex-col gap-2">

@@ -8,6 +8,7 @@ import {
   Maximize,
   MousePointer2,
   Redo2,
+  Search,
   Settings,
   SquarePlus,
   Undo2,
@@ -36,6 +37,7 @@ import {
 
 type ToolbarProps = {
   instance: ReactFlowInstance<AppNode, AppEdge> | null
+  onSearch: () => void
 }
 
 type ToolButtonProps = {
@@ -86,7 +88,7 @@ function Divider() {
   return <span aria-hidden="true" className="mx-0.5 h-6 w-px shrink-0 bg-border" />
 }
 
-export function Toolbar({ instance }: ToolbarProps) {
+export function Toolbar({ instance, onSearch }: ToolbarProps) {
   const mode = useProjectStore((state) => state.mode)
   const setMode = useProjectStore((state) => state.setMode)
   const viewport = useProjectStore((state) => state.viewport)
@@ -273,6 +275,12 @@ export function Toolbar({ instance }: ToolbarProps) {
         icon={Maximize}
         disabled={instance === null}
         onClick={fitView}
+      />
+
+      <ToolButton
+        label={strings.editor.toolbar.cari}
+        icon={Search}
+        onClick={onSearch}
       />
 
       <Divider />

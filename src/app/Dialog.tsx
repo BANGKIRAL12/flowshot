@@ -20,6 +20,7 @@ type DialogProps = {
   children: ReactNode
   footer?: ReactNode
   initialFocusRef?: RefObject<HTMLElement | null>
+  panelClassName?: string
 }
 
 export function Dialog({
@@ -29,6 +30,7 @@ export function Dialog({
   children,
   footer,
   initialFocusRef,
+  panelClassName,
 }: DialogProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -129,7 +131,10 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-[16px] border border-border bg-surface p-5 text-text shadow-xl"
+        className={[
+          'relative w-full rounded-[16px] border border-border bg-surface p-5 text-text shadow-xl',
+          panelClassName ?? 'max-w-md',
+        ].join(' ')}
       >
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-base font-medium">

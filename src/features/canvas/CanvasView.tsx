@@ -21,6 +21,7 @@ import '@xyflow/react/dist/style.css'
 import { useToast } from '@/app/Toast'
 import { useImageImport } from '@/features/import/useImageImport'
 import { PreviewModal } from '@/features/preview/PreviewModal'
+import { SearchDialog } from '@/features/search/SearchDialog'
 import {
   isEditableTarget,
   PAN_ACTIVATION_KEY,
@@ -87,6 +88,7 @@ export function CanvasView() {
     ...useProjectStore.getState().viewport,
   }))
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
   const importImages = useImageImport()
   const { showToast } = useToast()
 
@@ -456,8 +458,8 @@ export function CanvasView() {
   }, [closeContextMenu])
 
   const handleSearch = useCallback(() => {
-    showToast(strings.editor.toolbar.segera, 'info')
-  }, [showToast])
+    setSearchOpen(true)
+  }, [])
 
   const handleExport = useCallback(() => {
     showToast(strings.editor.toolbar.segera, 'info')
@@ -583,13 +585,18 @@ export function CanvasView() {
         ) : null}
 
         <Panel position="top-center" className="max-w-[calc(100vw-2rem)]">
-          <Toolbar instance={instance} />
+          <Toolbar instance={instance} onSearch={handleSearch} />
         </Panel>
       </ReactFlow>
 
       <PropertiesPanel />
       <FolderPanel instance={instance} />
       <PreviewModal />
+      <SearchDialog
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        instance={instance}
+      />
 
       {contextMenu !== null ? (
         <NodeContextMenu

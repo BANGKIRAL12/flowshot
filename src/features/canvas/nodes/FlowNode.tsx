@@ -21,6 +21,7 @@ import {
   MAX_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
 } from '../constants'
+import { TagList } from '../Tags'
 import { useAssetThumbUrl } from '../useAssetThumbUrl'
 
 const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
@@ -269,6 +270,7 @@ export function FlowNode({
           onChange={(event) => updateFlowData(id, { title: event.target.value })}
           className="nodrag w-full rounded-[6px] bg-transparent px-1 py-0.5 text-base font-medium text-text outline-none placeholder:text-text-muted focus-visible:bg-surface-2"
         />
+        <TagList tags={data.tags} className="px-1" />
         <textarea
           value={data.description}
           maxLength={MAX_DESCRIPTION_LENGTH}
