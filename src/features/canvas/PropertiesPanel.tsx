@@ -11,7 +11,8 @@ import {
 } from './constants'
 import { useAssetThumbUrl } from './useAssetThumbUrl'
 
-const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
+const ACCEPT_MEDIA =
+  'image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime'
 
 const fieldClass =
   'w-full rounded-[10px] border border-border bg-bg px-2.5 py-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted focus:border-primary'
@@ -246,7 +247,7 @@ export function PropertiesPanel() {
       <input
         ref={fileRef}
         type="file"
-        accept={ACCEPT_IMAGES}
+        accept={ACCEPT_MEDIA}
         multiple
         className="hidden"
         onChange={handleReplace}

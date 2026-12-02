@@ -178,6 +178,15 @@ export const strings = {
     media: 'Media',
     tutup: 'Tutup panel properti',
   },
+  pratinjau: {
+    judul: 'Pratinjau media',
+    tutup: 'Tutup pratinjau',
+    sebelumnya: 'Langkah sebelumnya',
+    berikutnya: 'Langkah berikutnya',
+    frameKunci: 'Frame kunci',
+    buka: 'Klik dua kali untuk pratinjau',
+    tanpaNama: 'Tanpa judul',
+  },
   menuBlok: {
     judul: 'Aksi block',
     duplikat: 'Duplikat',
@@ -191,7 +200,10 @@ export const strings = {
   impor: {
     formatTidakDidukung: 'Format tidak didukung',
     terlaluBesar: (nama: string) => `Berkas ${nama} melebihi batas 25 MB.`,
+    videoTerlaluBesar: (nama: string) => `Berkas ${nama} melebihi batas 300 MB.`,
     gagalDibaca: (nama: string) => `Gambar ${nama} tidak dapat dibaca.`,
+    videoTidakDapatDibaca: 'Video tidak dapat dibaca browser (coba MP4/H.264)',
+    videoHanyaBlockTunggal: 'Video hanya dapat dimasukkan ke Block Tunggal.',
     gagalImpor: (nama: string) => `Gagal mengimpor ${nama}.`,
   },
   tidakDitemukan: {

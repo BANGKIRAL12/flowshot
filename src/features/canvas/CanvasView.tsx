@@ -20,6 +20,7 @@ import '@xyflow/react/dist/style.css'
 
 import { useToast } from '@/app/Toast'
 import { useImageImport } from '@/features/import/useImageImport'
+import { PreviewModal } from '@/features/preview/PreviewModal'
 import {
   isEditableTarget,
   PAN_ACTIVATION_KEY,
@@ -522,6 +523,7 @@ export function CanvasView() {
         panOnScroll
         panActivationKeyCode={PAN_ACTIVATION_KEY}
         zoomOnScroll={false}
+        zoomOnDoubleClick={false}
         zoomOnPinch
         zoomActivationKeyCode={['Control', 'Meta']}
         nodesDraggable={mode === 'pilih'}
@@ -587,6 +589,7 @@ export function CanvasView() {
 
       <PropertiesPanel />
       <FolderPanel instance={instance} />
+      <PreviewModal />
 
       {contextMenu !== null ? (
         <NodeContextMenu

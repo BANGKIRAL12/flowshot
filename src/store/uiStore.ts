@@ -61,10 +61,19 @@ function persistCanvasSettings(settings: CanvasSettings): void {
 
 type UiStore = CanvasSettings & {
   theme: ThemeMode
+  preview: PreviewTarget | null
   setShowGrid: (value: boolean) => void
   setSnapToGrid: (value: boolean) => void
   setShowMinimap: (value: boolean) => void
   setTheme: (mode: ThemeMode) => void
+  openPreview: (target: PreviewTarget) => void
+  closePreview: () => void
+  setPreviewStep: (stepIndex: number) => void
+}
+
+export type PreviewTarget = {
+  nodeId: string
+  stepIndex: number | null
 }
 
 const initialCanvasSettings = readCanvasSettings()
@@ -84,12 +93,22 @@ export const useUiStore = create<UiStore>((set, get) => {
   return {
     ...initialCanvasSettings,
     theme: getStoredTheme(),
+    preview: null,
     setShowGrid: (value) => updateCanvasSettings({ showGrid: value }),
     setSnapToGrid: (value) => updateCanvasSettings({ snapToGrid: value }),
     setShowMinimap: (value) => updateCanvasSettings({ showMinimap: value }),
     setTheme: (mode) => {
       applyTheme(mode)
       set({ theme: mode })
+    },
+    openPreview: (target) => set({ preview: target }),
+    closePreview: () => set({ preview: null }),
+    setPreviewStep: (stepIndex) => {
+      const preview = get().preview
+
+      if (preview !== null) {
+        set({ preview: { ...preview, stepIndex } })
+      }
     },
   }
 })

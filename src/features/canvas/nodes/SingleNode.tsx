@@ -1,19 +1,22 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { ImagePlus } from 'lucide-react'
+import { ImagePlus, Play } from 'lucide-react'
 import { useEffect, useRef, type ChangeEvent, type DragEvent } from 'react'
 
 import { useImageImport } from '@/features/import/useImageImport'
+import { formatDuration } from '@/lib/format'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
+import { useUiStore } from '@/store/uiStore'
 import type { SingleNode as SingleNodeType } from '@/types/model'
 import {
   MAX_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
   SINGLE_NODE_WIDTH,
 } from '../constants'
-import { useAssetThumbUrl } from '../useAssetThumbUrl'
+import { useAssetDuration, useAssetThumbUrl } from '../useAssetThumbUrl'
 
-const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
+const ACCEPT_MEDIA =
+  'image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime'
 
 const sourceHandleClass =
   '!h-2.5 !w-2.5 !border-2 !border-primary !bg-surface !opacity-70 transition-opacity hover:!opacity-100'
@@ -31,7 +34,9 @@ export function SingleNode({
   const isEditingTitle = useProjectStore((state) => state.titleEditNodeId === id)
   const titleRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const openPreview = useUiStore((state) => state.openPreview)
   const mediaUrl = useAssetThumbUrl(data.assetId)
+  const duration = useAssetDuration(data.mediaKind === 'video' ? data.assetId : null)
 
   useEffect(() => {
     if (!isEditingTitle) {
@@ -121,12 +126,39 @@ export function SingleNode({
             {strings.block.memuatMedia}
           </div>
         ) : (
-          <img
-            src={mediaUrl}
-            alt={data.title === '' ? data.code : data.title}
-            draggable={false}
-            className="block w-full rounded-[8px]"
-          />
+          <div
+            role="button"
+            tabIndex={0}
+            title={strings.pratinjau.buka}
+            onDoubleClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              openPreview({ nodeId: id, stepIndex: null })
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                openPreview({ nodeId: id, stepIndex: null })
+              }
+            }}
+            className="nodrag relative cursor-zoom-in overflow-hidden rounded-[8px]"
+          >
+            <img
+              src={mediaUrl}
+              alt={data.title === '' ? data.code : data.title}
+              draggable={false}
+              className="block w-full"
+            />
+            {data.mediaKind === 'video' ? (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white">
+                  <Play size={20} aria-hidden="true" fill="currentColor" />
+                </span>
+                <span className="absolute bottom-2 left-2 rounded-[6px] bg-black/65 px-1.5 py-0.5 font-mono text-[11px] text-white">
+                  {duration === null ? '--:--' : formatDuration(duration)}
+                </span>
+              </div>
+            ) : null}
+          </div>
         )}
       </div>
 
@@ -155,7 +187,7 @@ export function SingleNode({
       <input
         ref={fileRef}
         type="file"
-        accept={ACCEPT_IMAGES}
+        accept={ACCEPT_MEDIA}
         multiple
         className="hidden"
         onChange={handlePick}

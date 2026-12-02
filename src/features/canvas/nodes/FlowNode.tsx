@@ -12,6 +12,7 @@ import {
 import { useImageImport } from '@/features/import/useImageImport'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
+import { useUiStore } from '@/store/uiStore'
 import type { FlowNode as FlowNodeType, FlowStep } from '@/types/model'
 import {
   FLOW_NODE_WIDTH,
@@ -63,6 +64,7 @@ export function FlowNode({
   const importImages = useImageImport()
   const updateFlowData = useProjectStore((state) => state.updateFlowData)
   const moveFlowStepTo = useProjectStore((state) => state.moveFlowStepTo)
+  const openPreview = useUiStore((state) => state.openPreview)
   const requestTitleEdit = useProjectStore((state) => state.requestTitleEdit)
   const isEditingTitle = useProjectStore((state) => state.titleEditNodeId === id)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -219,6 +221,12 @@ export function FlowNode({
                           )
                         }
                         onDrop={(event) => handleStepDrop(event, index)}
+                        onDoubleClick={(event) => {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          openPreview({ nodeId: id, stepIndex: index })
+                        }}
+                        title={strings.pratinjau.buka}
                         style={{ width: FLOW_THUMB_WIDTH }}
                         className={[
                           'nodrag flex shrink-0 cursor-grab flex-col items-center gap-1 rounded-[8px] active:cursor-grabbing',

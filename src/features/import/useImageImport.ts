@@ -5,12 +5,26 @@ import { useToast } from '@/app/Toast'
 import { IMPORT_GAP, SINGLE_NODE_WIDTH } from '@/features/canvas/constants'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
+import type { Asset, SingleMediaKind } from '@/types/model'
 import { ImportError, importImage } from './image'
+import { importVideo, isVideoFile } from './video'
 
 export type ImageImportTarget = {
   position: XYPosition
   nodeId?: string
   replace?: boolean
+}
+
+type ImportedMedia = {
+  asset: Asset
+  mediaKind: SingleMediaKind
+  frameAssetIds: string[]
+}
+
+function sortFrameAssetIds(frames: Asset[]): string[] {
+  return [...frames]
+    .sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0))
+    .map((frame) => frame.id)
 }
 
 export function useImageImport(): (files: File[], target: ImageImportTarget) => Promise<void> {
@@ -24,19 +38,51 @@ export function useImageImport(): (files: File[], target: ImageImportTarget) => 
         return
       }
 
-      const imported = []
+      const state = useProjectStore.getState()
+      const targetNode =
+        target.nodeId === undefined
+          ? undefined
+          : state.nodes.find((node) => node.id === target.nodeId)
+      const filesForImport = files.filter((file) => {
+        if (targetNode?.type === 'flow' && isVideoFile(file)) {
+          showToast(strings.impor.videoHanyaBlockTunggal, 'galat')
+          return false
+        }
 
-      for (const file of files) {
+        return true
+      })
+
+      if (filesForImport.length === 0) {
+        return
+      }
+
+      const imported: ImportedMedia[] = []
+
+      for (const file of filesForImport) {
         try {
-          imported.push(await importImage(file, projectId))
+          if (isVideoFile(file)) {
+            const result = await importVideo(file, projectId)
+            imported.push({
+              asset: result.asset,
+              mediaKind: 'video',
+              frameAssetIds: sortFrameAssetIds(result.frames),
+            })
+          } else {
+            const asset = await importImage(file, projectId)
+            imported.push({ asset, mediaKind: 'image', frameAssetIds: [] })
+          }
         } catch (error) {
           if (error instanceof ImportError) {
             if (error.code === 'UNSUPPORTED') {
               showToast(strings.impor.formatTidakDidukung, 'galat')
             } else if (error.code === 'TOO_LARGE') {
-              showToast(strings.impor.terlaluBesar(file.name), 'galat')
+              showToast(strings.impor.terlaluBesar(error.fileName), 'galat')
+            } else if (error.code === 'VIDEO_TOO_LARGE') {
+              showToast(strings.impor.videoTerlaluBesar(error.fileName), 'galat')
+            } else if (error.code === 'VIDEO_DECODE_FAILED') {
+              showToast(strings.impor.videoTidakDapatDibaca, 'galat')
             } else {
-              showToast(strings.impor.gagalDibaca(file.name), 'galat')
+              showToast(strings.impor.gagalDibaca(error.fileName), 'galat')
             }
           } else {
             showToast(strings.impor.gagalImpor(file.name), 'galat')
@@ -48,18 +94,12 @@ export function useImageImport(): (files: File[], target: ImageImportTarget) => 
         return
       }
 
-      const state = useProjectStore.getState()
-      const targetNode =
-        target.nodeId === undefined
-          ? undefined
-          : state.nodes.find((node) => node.id === target.nodeId)
-
       if (targetNode !== undefined && targetNode.type === 'flow') {
         useProjectStore
           .getState()
           .addFlowSteps(
             targetNode.id,
-            imported.map((asset) => asset.id),
+            imported.map((item) => item.asset.id),
           )
         return
       }
@@ -74,9 +114,9 @@ export function useImageImport(): (files: File[], target: ImageImportTarget) => 
         if ((isReplace || isEmpty) && remaining.length > 0) {
           const [first, ...rest] = remaining
           useProjectStore.getState().updateSingleData(targetNode.id, {
-            assetId: first.id,
-            mediaKind: 'image',
-            frameAssetIds: [],
+            assetId: first.asset.id,
+            mediaKind: first.mediaKind,
+            frameAssetIds: first.frameAssetIds,
           })
           remaining = rest
         }
@@ -87,13 +127,17 @@ export function useImageImport(): (files: File[], target: ImageImportTarget) => 
         }
       }
 
-      remaining.forEach((asset, index) => {
+      remaining.forEach((item, index) => {
         useProjectStore.getState().addSingleNode(
           {
             x: start.x + index * (SINGLE_NODE_WIDTH + IMPORT_GAP),
             y: start.y,
           },
-          { assetId: asset.id, mediaKind: 'image' },
+          {
+            assetId: item.asset.id,
+            mediaKind: item.mediaKind,
+            frameAssetIds: item.frameAssetIds,
+          },
         )
       })
     },

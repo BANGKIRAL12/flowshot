@@ -21,7 +21,12 @@ const EXTENSION_MIME: Record<string, string> = {
   avif: 'image/avif',
 }
 
-export type ImportErrorCode = 'UNSUPPORTED' | 'TOO_LARGE' | 'DECODE_FAILED'
+export type ImportErrorCode =
+  | 'UNSUPPORTED'
+  | 'TOO_LARGE'
+  | 'DECODE_FAILED'
+  | 'VIDEO_TOO_LARGE'
+  | 'VIDEO_DECODE_FAILED'
 
 export class ImportError extends Error {
   readonly code: ImportErrorCode
