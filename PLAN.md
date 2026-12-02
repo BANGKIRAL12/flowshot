@@ -171,7 +171,7 @@ Estimasi: **R** = ringan, **S** = sedang, **T** = tinggi (satu sesi agent; T bis
 ## Progres
 - [x] S01  - [x] S02  - [x] S03  - [x] S04  - [x] S05
 - Catatan S01: `--dot-grid` mode gelap (#3A3431) ditambahkan karena PRD tidak mencantumkannya.
-- [x] S06  - [x] S07  - [x] S08  - [x] S09  - [ ] S10
+- [x] S06  - [x] S07  - [x] S08  - [x] S09  - [x] S10
 - Catatan S07: `FlowStep` menambah field `code` agar kode gambar (`B05.1`) tetap melekat saat urutan berubah.
 - Catatan S08: tombol Delete untuk folder dicegah agar penghapusan selalu lewat dialog (anak tidak menjadi yatim).
 - [ ] S11  - [ ] S12  - [ ] S13  - [ ] S14  - [ ] S15

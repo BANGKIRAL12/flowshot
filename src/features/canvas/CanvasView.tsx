@@ -2,8 +2,10 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
+  MiniMap,
   Panel,
   ReactFlow,
+  ViewportPortal,
   type Connection,
   type NodeMouseHandler,
   type OnBeforeDelete,
@@ -18,16 +20,26 @@ import '@xyflow/react/dist/style.css'
 
 import { useToast } from '@/app/Toast'
 import { useImageImport } from '@/features/import/useImageImport'
+import {
+  isEditableTarget,
+  PAN_ACTIVATION_KEY,
+  useHotkeys,
+} from '@/lib/hotkeys'
 import { strings } from '@/lib/strings'
 import { useHistoryStore } from '@/store/historyStore'
 import { useProjectStore } from '@/store/projectStore'
+import { useUiStore } from '@/store/uiStore'
 import type { AppEdge, AppNode, DocViewport } from '@/types/model'
 import {
+  ALIGN_GUIDE_THRESHOLD,
+  FIT_VIEW_PADDING,
   FOLDER_DEFAULT_HEIGHT,
   FOLDER_DEFAULT_WIDTH,
   FOLDER_PADDING,
+  GRID_SIZE,
   MAX_ZOOM,
   MIN_ZOOM,
+  ZOOM_DURATION_MS,
 } from './constants'
 import { edgeTypes } from './edges/edgeTypes'
 import { FolderPanel } from './FolderPanel'
@@ -42,14 +54,19 @@ type ContextMenuState = {
   nodeIds: string[]
 }
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.tagName === 'SELECT')
-  )
+type GuideLines = {
+  vertical: number[]
+  horizontal: number[]
+}
+
+const emptyGuides: GuideLines = { vertical: [], horizontal: [] }
+
+function miniMapNodeColor(node: AppNode): string {
+  if (node.type === 'folder') {
+    return 'var(--text-muted)'
+  }
+
+  return node.type === 'flow' ? 'var(--secondary)' : 'var(--primary)'
 }
 
 export function CanvasView() {
@@ -60,6 +77,10 @@ export function CanvasView() {
   const onEdgesChange = useProjectStore((state) => state.onEdgesChange)
   const setViewport = useProjectStore((state) => state.setViewport)
   const isEmpty = useProjectStore((state) => state.nodes.length === 0)
+  const showGrid = useUiStore((state) => state.showGrid)
+  const snapToGrid = useUiStore((state) => state.snapToGrid)
+  const showMinimap = useUiStore((state) => state.showMinimap)
+  const [guides, setGuides] = useState<GuideLines>(emptyGuides)
   const [instance, setInstance] = useState<ReactFlowInstance<AppNode, AppEdge> | null>(null)
   const [initialViewport] = useState<DocViewport>(() => ({
     ...useProjectStore.getState().viewport,
@@ -145,6 +166,74 @@ export function CanvasView() {
     useProjectStore.getState().recordHistory()
   }, [])
 
+  const handleNodeDrag = useCallback<OnNodeDrag<AppNode>>(
+    (_event, node) => {
+      if (instance === null || node.type === 'folder') {
+        setGuides(emptyGuides)
+        return
+      }
+
+      const dragged = instance.getInternalNode(node.id)
+
+      if (dragged === undefined) {
+        return
+      }
+
+      const width = dragged.measured.width ?? 0
+      const height = dragged.measured.height ?? 0
+      const x = dragged.internals.positionAbsolute.x
+      const y = dragged.internals.positionAbsolute.y
+      const zoom = instance.getZoom()
+      const threshold = ALIGN_GUIDE_THRESHOLD / (zoom > 0 ? zoom : 1)
+      const draggedVertical = [x, x + width / 2, x + width]
+      const draggedHorizontal = [y, y + height / 2, y + height]
+      const vertical = new Set<number>()
+      const horizontal = new Set<number>()
+
+      for (const other of useProjectStore.getState().nodes) {
+        if (other.id === node.id || other.selected || other.type === 'folder') {
+          continue
+        }
+
+        const target = instance.getInternalNode(other.id)
+
+        if (target === undefined) {
+          continue
+        }
+
+        const targetWidth = target.measured.width ?? 0
+        const targetHeight = target.measured.height ?? 0
+        const targetX = target.internals.positionAbsolute.x
+        const targetY = target.internals.positionAbsolute.y
+        const targetVertical = [targetX, targetX + targetWidth / 2, targetX + targetWidth]
+        const targetHorizontal = [
+          targetY,
+          targetY + targetHeight / 2,
+          targetY + targetHeight,
+        ]
+
+        for (const draggedValue of draggedVertical) {
+          for (const targetValue of targetVertical) {
+            if (Math.abs(draggedValue - targetValue) <= threshold) {
+              vertical.add(targetValue)
+            }
+          }
+        }
+
+        for (const draggedValue of draggedHorizontal) {
+          for (const targetValue of targetHorizontal) {
+            if (Math.abs(draggedValue - targetValue) <= threshold) {
+              horizontal.add(targetValue)
+            }
+          }
+        }
+      }
+
+      setGuides({ vertical: [...vertical], horizontal: [...horizontal] })
+    },
+    [instance],
+  )
+
   const handleMove = useCallback<OnMove>(
     (_event, viewport) => {
       setViewport(viewport)
@@ -154,6 +243,8 @@ export function CanvasView() {
 
   const handleNodeDragStop = useCallback<OnNodeDrag<AppNode>>(
     (_event, node) => {
+      setGuides(emptyGuides)
+
       if (node.type === 'folder' || instance === null) {
         return
       }
@@ -292,14 +383,7 @@ export function CanvasView() {
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      const target = event.target
-
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA')
-      ) {
+      if (isEditableTarget(event.target)) {
         return
       }
 
@@ -331,56 +415,83 @@ export function CanvasView() {
       useHistoryStore.getState().resetCoalescing()
     }
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (isEditableTarget(event.target)) {
-        return
-      }
-
-      if (!event.ctrlKey && !event.metaKey) {
-        return
-      }
-
-      const key = event.key.toLowerCase()
-      const state = useProjectStore.getState()
-
-      if (key === 'd') {
-        event.preventDefault()
-
-        const nodeIds = state.nodes
-          .filter((node) => node.selected && node.type !== 'folder')
-          .map((node) => node.id)
-
-        if (nodeIds.length > 0) {
-          state.duplicateNodes(nodeIds)
-        }
-        return
-      }
-
-      if (key === 'z') {
-        event.preventDefault()
-
-        if (event.shiftKey) {
-          state.redo()
-        } else {
-          state.undo()
-        }
-        return
-      }
-
-      if (key === 'y') {
-        event.preventDefault()
-        state.redo()
-      }
-    }
-
     window.addEventListener('focusin', handleFocusIn)
-    window.addEventListener('keydown', handleKeyDown)
 
     return () => {
       window.removeEventListener('focusin', handleFocusIn)
-      window.removeEventListener('keydown', handleKeyDown)
     }
   }, [])
+
+  const handleDeleteSelection = useCallback(() => {
+    if (instance === null) {
+      return
+    }
+
+    const state = useProjectStore.getState()
+    const selectedNodes = state.nodes.filter((node) => node.selected)
+    const selectedEdges = state.edges.filter((edge) => edge.selected)
+
+    if (selectedNodes.length === 0 && selectedEdges.length === 0) {
+      return
+    }
+
+    void instance.deleteElements({ nodes: selectedNodes, edges: selectedEdges })
+  }, [instance])
+
+  const handleDuplicateSelection = useCallback(() => {
+    const state = useProjectStore.getState()
+    const nodeIds = state.nodes
+      .filter((node) => node.selected && node.type !== 'folder')
+      .map((node) => node.id)
+
+    if (nodeIds.length > 0) {
+      state.duplicateNodes(nodeIds)
+    }
+  }, [])
+
+  const handleEscape = useCallback(() => {
+    closeContextMenu()
+    useProjectStore.getState().clearSelection()
+  }, [closeContextMenu])
+
+  const handleSearch = useCallback(() => {
+    showToast(strings.editor.toolbar.segera, 'info')
+  }, [showToast])
+
+  const handleExport = useCallback(() => {
+    showToast(strings.editor.toolbar.segera, 'info')
+  }, [showToast])
+
+  const handleFitView = useCallback(() => {
+    if (instance === null || useProjectStore.getState().nodes.length === 0) {
+      return
+    }
+
+    void instance.fitView({ padding: FIT_VIEW_PADDING, duration: ZOOM_DURATION_MS })
+  }, [instance])
+
+  const handleZoomIn = useCallback(() => {
+    void instance?.zoomIn({ duration: ZOOM_DURATION_MS })
+  }, [instance])
+
+  const handleZoomOut = useCallback(() => {
+    void instance?.zoomOut({ duration: ZOOM_DURATION_MS })
+  }, [instance])
+
+  useHotkeys({
+    onSelectMode: () => useProjectStore.getState().setMode('pilih'),
+    onHandMode: () => useProjectStore.getState().setMode('tangan'),
+    onDelete: handleDeleteSelection,
+    onDuplicate: handleDuplicateSelection,
+    onUndo: () => useProjectStore.getState().undo(),
+    onRedo: () => useProjectStore.getState().redo(),
+    onSearch: handleSearch,
+    onExport: handleExport,
+    onFitView: handleFitView,
+    onZoomIn: handleZoomIn,
+    onZoomOut: handleZoomOut,
+    onEscape: handleEscape,
+  })
 
   return (
     <div
@@ -399,6 +510,7 @@ export function CanvasView() {
         onInit={handleInit}
         onMove={handleMove}
         onNodeDragStart={handleNodeDragStart}
+        onNodeDrag={handleNodeDrag}
         onNodeDragStop={handleNodeDragStop}
         onNodeContextMenu={handleNodeContextMenu}
         onPaneClick={closeContextMenu}
@@ -408,27 +520,66 @@ export function CanvasView() {
         maxZoom={MAX_ZOOM}
         panOnDrag={mode === 'pilih' ? [1, 2] : true}
         panOnScroll
-        panActivationKeyCode="Space"
+        panActivationKeyCode={PAN_ACTIVATION_KEY}
         zoomOnScroll={false}
         zoomOnPinch
         zoomActivationKeyCode={['Control', 'Meta']}
         nodesDraggable={mode === 'pilih'}
         nodesConnectable={mode === 'pilih'}
         connectionMode={ConnectionMode.Loose}
-        deleteKeyCode={['Delete', 'Backspace']}
+        snapToGrid={snapToGrid}
+        snapGrid={[GRID_SIZE, GRID_SIZE]}
+        deleteKeyCode={null}
         elementsSelectable={mode === 'pilih'}
         selectionOnDrag={mode === 'pilih'}
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         preventScrolling
         className="h-full w-full"
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={24}
-          size={1}
-          color="var(--dot-grid)"
-          bgColor="var(--bg)"
-        />
+        {showGrid ? (
+          <Background
+            variant={BackgroundVariant.Dots}
+            gap={GRID_SIZE}
+            size={1}
+            color="var(--dot-grid)"
+            bgColor="var(--bg)"
+          />
+        ) : null}
+
+        <ViewportPortal>
+          {guides.vertical.map((x) => (
+            <div
+              key={`guide-v-${x}`}
+              aria-hidden="true"
+              className="pointer-events-none absolute bg-accent/60"
+              style={{ left: x, top: -100000, width: 1, height: 200000 }}
+            />
+          ))}
+          {guides.horizontal.map((y) => (
+            <div
+              key={`guide-h-${y}`}
+              aria-hidden="true"
+              className="pointer-events-none absolute bg-accent/60"
+              style={{ left: -100000, top: y, width: 200000, height: 1 }}
+            />
+          ))}
+        </ViewportPortal>
+
+        {showMinimap ? (
+          <MiniMap
+            position="bottom-right"
+            pannable
+            zoomable
+            nodeColor={miniMapNodeColor}
+            nodeStrokeColor="var(--border)"
+            nodeStrokeWidth={2}
+            bgColor="var(--surface)"
+            maskColor="var(--minimap-mask)"
+            ariaLabel={strings.editor.minimap}
+            className="!m-4 rounded-[12px] border border-border shadow-[0_2px_8px_rgba(120,80,20,.08)]"
+          />
+        ) : null}
+
         <Panel position="top-center" className="max-w-[calc(100vw-2rem)]">
           <Toolbar instance={instance} />
         </Panel>

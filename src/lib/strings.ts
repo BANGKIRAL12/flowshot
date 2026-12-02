@@ -71,6 +71,7 @@ export const strings = {
     labelIdProyek: 'ID Proyek',
     memuat: 'Memuat canvas…',
     kosong: 'Tarik gambar ke sini atau tekan +',
+    minimap: 'Minimap',
     galat: {
       judul: 'Gagal memuat proyek',
       deskripsi: 'Dokumen proyek tidak dapat dibaca dari penyimpanan lokal.',
@@ -91,6 +92,7 @@ export const strings = {
       perbesar: 'Perbesar',
       sesuaikan: 'Sesuaikan konten',
       tingkatZoom: 'Tingkat zoom',
+      pengaturan: 'Pengaturan',
       segera: 'Fitur ini segera hadir.',
     },
     status: {
@@ -150,6 +152,14 @@ export const strings = {
       besertaIsi: 'Hapus beserta isi',
       batal: 'Batal',
     },
+  },
+  pengaturan: {
+    judul: 'Pengaturan',
+    tema: 'Tema',
+    tampilGrid: 'Tampilkan grid',
+    snap: 'Snap ke grid 16 px',
+    tampilMinimap: 'Tampilkan minimap',
+    tutup: 'Tutup',
   },
   panelFolder: {
     judul: 'Folder',

@@ -8,6 +8,7 @@ import {
   Maximize,
   MousePointer2,
   Redo2,
+  Settings,
   SquarePlus,
   Undo2,
   Workflow,
@@ -15,7 +16,9 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 
+import { SettingsDialog } from '@/features/settings/SettingsDialog'
 import { strings } from '@/lib/strings'
 import { useHistoryStore } from '@/store/historyStore'
 import { useProjectStore, type SaveStatus } from '@/store/projectStore'
@@ -97,6 +100,7 @@ export function Toolbar({ instance }: ToolbarProps) {
   const redo = useProjectStore((state) => state.redo)
   const canUndo = useHistoryStore((state) => state.past.length > 0)
   const canRedo = useHistoryStore((state) => state.future.length > 0)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const zoomPercent = Math.round(viewport.zoom * 100)
   const atMinZoom = viewport.zoom <= MIN_ZOOM + 0.0001
@@ -181,11 +185,12 @@ export function Toolbar({ instance }: ToolbarProps) {
   }
 
   return (
-    <div
-      role="toolbar"
-      aria-label={strings.editor.toolbar.wilayah}
-      className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[24px] border border-border bg-surface p-1.5 shadow-[0_2px_8px_rgba(120,80,20,.08)]"
-    >
+    <>
+      <div
+        role="toolbar"
+        aria-label={strings.editor.toolbar.wilayah}
+        className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[24px] border border-border bg-surface p-1.5 shadow-[0_2px_8px_rgba(120,80,20,.08)]"
+      >
       <ToolButton
         label={strings.editor.toolbar.tambahBlock}
         icon={SquarePlus}
@@ -284,6 +289,17 @@ export function Toolbar({ instance }: ToolbarProps) {
         <SaveIcon size={14} aria-hidden="true" className={saveIconClass} />
         <span>{statusLabel[saveStatus]}</span>
       </div>
-    </div>
+
+      <Divider />
+
+      <ToolButton
+        label={strings.editor.toolbar.pengaturan}
+        icon={Settings}
+        onClick={() => setSettingsOpen(true)}
+      />
+      </div>
+
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </>
   )
 }

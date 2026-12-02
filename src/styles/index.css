@@ -13,6 +13,7 @@
   --secondary: #0F766E;
   --accent: #BE123C;
   --dot-grid: #E0D8CB;
+  --minimap-mask: rgba(250, 247, 242, 0.6);
 
   color-scheme: light;
 }
@@ -29,6 +30,7 @@
   --secondary: #2DD4BF;
   --accent: #FB7185;
   --dot-grid: #3A3431;
+  --minimap-mask: rgba(28, 25, 23, 0.6);
 
   color-scheme: dark;
 }

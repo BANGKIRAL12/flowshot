@@ -16,3 +16,5 @@ export const MAX_TITLE_LENGTH = 80
 export const MAX_DESCRIPTION_LENGTH = 2000
 export const MAX_EDGE_LABEL_LENGTH = 60
 export const MAX_STEP_LABEL_LENGTH = 60
+export const GRID_SIZE = 16
+export const ALIGN_GUIDE_THRESHOLD = 6
