@@ -8,13 +8,15 @@ import type {
 import { create } from 'zustand'
 
 import { loadDoc } from '@/db/repo'
-import { createUuid, formatBlockCode } from '@/lib/ids'
-import { SINGLE_NODE_WIDTH } from '@/features/canvas/constants'
+import { createUuid, formatBlockCode, formatStepCode } from '@/lib/ids'
+import { FLOW_NODE_WIDTH, SINGLE_NODE_WIDTH } from '@/features/canvas/constants'
 import type {
   AppEdge,
   AppNode,
   DocCounters,
   DocViewport,
+  FlowData,
+  FlowStep,
   ProjectDoc,
   SingleData,
 } from '@/types/model'
@@ -26,6 +28,8 @@ export type SaveStatus = 'tersimpan' | 'menyimpan' | 'gagal'
 export type NewSingleOptions = Partial<
   Pick<SingleData, 'title' | 'description' | 'mediaKind' | 'assetId' | 'frameAssetIds'>
 >
+
+export type NewFlowOptions = Partial<Pick<FlowData, 'title' | 'description' | 'steps'>>
 
 export type ProjectStore = {
   projectId: string | null
@@ -48,6 +52,13 @@ export type ProjectStore = {
   setSaveStatus: (saveStatus: SaveStatus) => void
   addSingleNode: (position: XYPosition, options?: NewSingleOptions) => string
   updateSingleData: (nodeId: string, patch: Partial<SingleData>) => void
+  addFlowNode: (position: XYPosition, options?: NewFlowOptions) => string
+  updateFlowData: (nodeId: string, patch: Partial<FlowData>) => void
+  addFlowSteps: (nodeId: string, assetIds: string[]) => void
+  updateFlowStepLabel: (nodeId: string, stepId: string, label: string) => void
+  moveFlowStep: (nodeId: string, stepId: string, direction: -1 | 1) => void
+  moveFlowStepTo: (nodeId: string, stepId: string, targetIndex: number) => void
+  removeFlowStep: (nodeId: string, stepId: string) => void
   addEdge: (connection: Connection) => string
   updateEdgeLabel: (edgeId: string, label: string) => void
   removeNode: (nodeId: string) => void
@@ -57,6 +68,15 @@ export type ProjectStore = {
 
 const emptyViewport: DocViewport = { x: 0, y: 0, zoom: 1 }
 const emptyCounters: DocCounters = { folder: 0, block: 0 }
+
+function nextStepNumber(steps: FlowStep[]): number {
+  return (
+    steps.reduce((max, step) => {
+      const suffix = Number(step.code.slice(step.code.lastIndexOf('.') + 1))
+      return Number.isFinite(suffix) ? Math.max(max, suffix) : max
+    }, 0) + 1
+  )
+}
 
 export function buildProjectDoc(state: ProjectStore): ProjectDoc | null {
   if (state.projectId === null) {
@@ -230,6 +250,200 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
     })),
+
+  addFlowNode: (position, options = {}) => {
+    const id = createUuid()
+
+    set((state) => {
+      const counter = state.counters.block + 1
+      const node: AppNode = {
+        id,
+        type: 'flow',
+        position,
+        data: {
+          code: formatBlockCode(counter),
+          title: options.title ?? '',
+          description: options.description ?? '',
+          tags: [],
+          steps: options.steps ?? [],
+        },
+        selected: true,
+        style: { width: FLOW_NODE_WIDTH },
+      }
+
+      return {
+        nodes: [
+          ...state.nodes.map((current) =>
+            current.selected ? { ...current, selected: false } : current,
+          ),
+          node,
+        ],
+        counters: { ...state.counters, block: counter },
+        titleEditNodeId: null,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    })
+
+    return id
+  },
+
+  updateFlowData: (nodeId, patch) =>
+    set((state) => ({
+      nodes: state.nodes.map((node) =>
+        node.id === nodeId && node.type === 'flow'
+          ? { ...node, data: { ...node.data, ...patch } }
+          : node,
+      ),
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })),
+
+  addFlowSteps: (nodeId, assetIds) =>
+    set((state) => {
+      if (assetIds.length === 0) {
+        return state
+      }
+
+      let changed = false
+      const nodes = state.nodes.map((node) => {
+        if (node.id !== nodeId || node.type !== 'flow') {
+          return node
+        }
+
+        changed = true
+        let counter = nextStepNumber(node.data.steps)
+        const additions: FlowStep[] = assetIds.map((assetId) => {
+          const step: FlowStep = {
+            id: createUuid(),
+            code: formatStepCode(node.data.code, counter),
+            assetId,
+            label: '',
+          }
+          counter += 1
+          return step
+        })
+
+        return {
+          ...node,
+          data: { ...node.data, steps: [...node.data.steps, ...additions] },
+        }
+      })
+
+      if (!changed) {
+        return state
+      }
+
+      return {
+        nodes,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    }),
+
+  updateFlowStepLabel: (nodeId, stepId, label) =>
+    set((state) => ({
+      nodes: state.nodes.map((node) =>
+        node.id === nodeId && node.type === 'flow'
+          ? {
+              ...node,
+              data: {
+                ...node.data,
+                steps: node.data.steps.map((step) =>
+                  step.id === stepId ? { ...step, label } : step,
+                ),
+              },
+            }
+          : node,
+      ),
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })),
+
+  moveFlowStep: (nodeId, stepId, direction) => {
+    const node = get().nodes.find(
+      (current) => current.id === nodeId && current.type === 'flow',
+    )
+
+    if (node === undefined || node.type !== 'flow') {
+      return
+    }
+
+    const from = node.data.steps.findIndex((step) => step.id === stepId)
+
+    if (from === -1) {
+      return
+    }
+
+    get().moveFlowStepTo(nodeId, stepId, from + direction)
+  },
+
+  moveFlowStepTo: (nodeId, stepId, targetIndex) =>
+    set((state) => {
+      let changed = false
+      const nodes = state.nodes.map((node) => {
+        if (node.id !== nodeId || node.type !== 'flow') {
+          return node
+        }
+
+        const from = node.data.steps.findIndex((step) => step.id === stepId)
+
+        if (
+          from === -1 ||
+          targetIndex < 0 ||
+          targetIndex >= node.data.steps.length ||
+          from === targetIndex
+        ) {
+          return node
+        }
+
+        changed = true
+        const steps = [...node.data.steps]
+        const [moved] = steps.splice(from, 1)
+        steps.splice(targetIndex, 0, moved)
+
+        return { ...node, data: { ...node.data, steps } }
+      })
+
+      if (!changed) {
+        return state
+      }
+
+      return {
+        nodes,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    }),
+
+  removeFlowStep: (nodeId, stepId) =>
+    set((state) => {
+      let changed = false
+      const nodes = state.nodes.map((node) => {
+        if (node.id !== nodeId || node.type !== 'flow') {
+          return node
+        }
+
+        const steps = node.data.steps.filter((step) => step.id !== stepId)
+
+        if (steps.length === node.data.steps.length) {
+          return node
+        }
+
+        changed = true
+        return { ...node, data: { ...node.data, steps } }
+      })
+
+      if (!changed) {
+        return state
+      }
+
+      return {
+        nodes,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    }),
 
   addEdge: (connection) => {
     const id = createUuid()

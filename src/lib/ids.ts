@@ -12,6 +12,10 @@ export function formatBlockCode(counter: number): string {
   return `B${String(counter).padStart(2, '0')}`
 }
 
+export function formatStepCode(blockCode: string, counter: number): string {
+  return `${blockCode}.${counter}`
+}
+
 export function allocateFolderCode(doc: ProjectDoc): string {
   const counter = doc.counters.folder + 1
   doc.counters = { ...doc.counters, folder: counter }

@@ -113,6 +113,18 @@ export const strings = {
     memuatMedia: 'Memuat media…',
     hapusBlock: 'Hapus block',
   },
+  flow: {
+    belumAdaLangkah: 'Tarik gambar ke sini',
+    tambahLangkah: 'Tambah langkah',
+    langkah: 'Langkah',
+    labelLangkah: 'Label langkah',
+    labelPlaceholder: 'Label langkah…',
+    pindahKiri: 'Geser langkah ke kiri',
+    pindahKanan: 'Geser langkah ke kanan',
+    hapusLangkah: 'Hapus langkah',
+    kodeLangkah: 'Kode langkah',
+    belumAdaLabel: 'Tanpa label',
+  },
   edge: {
     label: 'Label panah',
     labelPlaceholder: 'Label…',

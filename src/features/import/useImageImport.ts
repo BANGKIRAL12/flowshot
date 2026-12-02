@@ -54,6 +54,16 @@ export function useImageImport(): (files: File[], target: ImageImportTarget) => 
           ? undefined
           : state.nodes.find((node) => node.id === target.nodeId)
 
+      if (targetNode !== undefined && targetNode.type === 'flow') {
+        useProjectStore
+          .getState()
+          .addFlowSteps(
+            targetNode.id,
+            imported.map((asset) => asset.id),
+          )
+        return
+      }
+
       let remaining = imported
       let start = target.position
 

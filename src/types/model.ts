@@ -23,6 +23,7 @@ export type SingleData = BaseData & {
 
 export type FlowStep = {
   id: string
+  code: string
   assetId: string
   label: string
 }

@@ -1,4 +1,4 @@
-import { ImageOff, Trash2, Upload, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ImageOff, Trash2, Upload, X } from 'lucide-react'
 import { useRef, type ChangeEvent } from 'react'
 
 import { useImageImport } from '@/features/import/useImageImport'
@@ -6,6 +6,7 @@ import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
 import {
   MAX_DESCRIPTION_LENGTH,
+  MAX_STEP_LABEL_LENGTH,
   MAX_TITLE_LENGTH,
 } from './constants'
 import { useAssetThumbUrl } from './useAssetThumbUrl'
@@ -15,9 +16,16 @@ const ACCEPT_IMAGES = 'image/png,image/jpeg,image/webp,image/gif,image/avif'
 const fieldClass =
   'w-full rounded-[10px] border border-border bg-bg px-2.5 py-2 text-sm text-text outline-none transition-colors placeholder:text-text-muted focus:border-primary'
 
+const iconButtonClass =
+  'inline-flex h-7 w-7 items-center justify-center rounded-[8px] text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40'
+
 export function PropertiesPanel() {
   const selected = useProjectStore((state) => state.nodes.find((node) => node.selected))
   const updateSingleData = useProjectStore((state) => state.updateSingleData)
+  const updateFlowData = useProjectStore((state) => state.updateFlowData)
+  const updateFlowStepLabel = useProjectStore((state) => state.updateFlowStepLabel)
+  const moveFlowStep = useProjectStore((state) => state.moveFlowStep)
+  const removeFlowStep = useProjectStore((state) => state.removeFlowStep)
   const removeNode = useProjectStore((state) => state.removeNode)
   const clearSelection = useProjectStore((state) => state.clearSelection)
   const importImages = useImageImport()
@@ -26,8 +34,16 @@ export function PropertiesPanel() {
     selected !== undefined && selected.type === 'single' ? selected.data.assetId : null,
   )
 
-  if (selected === undefined || selected.type !== 'single') {
+  if (selected === undefined || selected.type === 'folder') {
     return null
+  }
+
+  const updateText = (patch: { title?: string; description?: string }) => {
+    if (selected.type === 'single') {
+      updateSingleData(selected.id, patch)
+    } else {
+      updateFlowData(selected.id, patch)
+    }
   }
 
   const handleReplace = (event: ChangeEvent<HTMLInputElement>) => {
@@ -46,6 +62,10 @@ export function PropertiesPanel() {
   }
 
   const removeMedia = () => {
+    if (selected.type !== 'single') {
+      return
+    }
+
     updateSingleData(selected.id, {
       assetId: null,
       mediaKind: null,
@@ -82,7 +102,7 @@ export function PropertiesPanel() {
             value={selected.data.title}
             maxLength={MAX_TITLE_LENGTH}
             placeholder={strings.block.judulPlaceholder}
-            onChange={(event) => updateSingleData(selected.id, { title: event.target.value })}
+            onChange={(event) => updateText({ title: event.target.value })}
             className={fieldClass}
           />
         </label>
@@ -94,53 +114,124 @@ export function PropertiesPanel() {
             maxLength={MAX_DESCRIPTION_LENGTH}
             rows={4}
             placeholder={strings.block.deskripsiPlaceholder}
-            onChange={(event) =>
-              updateSingleData(selected.id, { description: event.target.value })
-            }
+            onChange={(event) => updateText({ description: event.target.value })}
             className={[fieldClass, 'resize-none'].join(' ')}
           />
         </label>
 
-        <div className="flex flex-col gap-2">
-          <span className="text-xs text-text-muted">{strings.properti.media}</span>
+        {selected.type === 'single' ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs text-text-muted">{strings.properti.media}</span>
 
-          {selected.data.assetId !== null ? (
-            <div className="overflow-hidden rounded-[8px] border border-border bg-surface-2">
-              {mediaUrl === null ? (
-                <div className="flex h-[120px] items-center justify-center text-xs text-text-muted">
-                  {strings.block.memuatMedia}
-                </div>
-              ) : (
-                <img src={mediaUrl} alt="" className="block max-h-[180px] w-full object-contain" />
-              )}
-            </div>
-          ) : (
-            <div className="flex h-[88px] items-center justify-center rounded-[8px] border border-dashed border-border bg-surface-2 text-xs text-text-muted">
-              {strings.block.belumAdaMedia}
-            </div>
-          )}
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-text transition-colors hover:border-primary"
-            >
-              <Upload size={14} aria-hidden="true" />
-              {strings.block.gantiMedia}
-            </button>
             {selected.data.assetId !== null ? (
+              <div className="overflow-hidden rounded-[8px] border border-border bg-surface-2">
+                {mediaUrl === null ? (
+                  <div className="flex h-[120px] items-center justify-center text-xs text-text-muted">
+                    {strings.block.memuatMedia}
+                  </div>
+                ) : (
+                  <img
+                    src={mediaUrl}
+                    alt=""
+                    className="block max-h-[180px] w-full object-contain"
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="flex h-[88px] items-center justify-center rounded-[8px] border border-dashed border-border bg-surface-2 text-xs text-text-muted">
+                {strings.block.belumAdaMedia}
+              </div>
+            )}
+
+            <div className="flex gap-2">
               <button
                 type="button"
-                onClick={removeMedia}
-                className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-accent hover:text-accent"
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-text transition-colors hover:border-primary"
               >
-                <ImageOff size={14} aria-hidden="true" />
-                {strings.block.hapusMedia}
+                <Upload size={14} aria-hidden="true" />
+                {strings.block.gantiMedia}
               </button>
-            ) : null}
+              {selected.data.assetId !== null ? (
+                <button
+                  type="button"
+                  onClick={removeMedia}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-accent hover:text-accent"
+                >
+                  <ImageOff size={14} aria-hidden="true" />
+                  {strings.block.hapusMedia}
+                </button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <span className="text-xs text-text-muted">{strings.flow.langkah}</span>
+
+            {selected.data.steps.length === 0 ? (
+              <p className="rounded-[8px] border border-dashed border-border bg-surface-2 px-2.5 py-2 text-xs text-text-muted">
+                {strings.flow.belumAdaLangkah}
+              </p>
+            ) : (
+              <ol className="flex flex-col gap-2">
+                {selected.data.steps.map((step, index) => (
+                  <li
+                    key={step.id}
+                    className="rounded-[10px] border border-border bg-bg p-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] text-text-muted">
+                        {step.code}
+                      </span>
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          aria-label={strings.flow.pindahKiri}
+                          title={strings.flow.pindahKiri}
+                          disabled={index === 0}
+                          onClick={() => moveFlowStep(selected.id, step.id, -1)}
+                          className={iconButtonClass}
+                        >
+                          <ChevronLeft size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={strings.flow.pindahKanan}
+                          title={strings.flow.pindahKanan}
+                          disabled={index === selected.data.steps.length - 1}
+                          onClick={() => moveFlowStep(selected.id, step.id, 1)}
+                          className={iconButtonClass}
+                        >
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={strings.flow.hapusLangkah}
+                          title={strings.flow.hapusLangkah}
+                          onClick={() => removeFlowStep(selected.id, step.id)}
+                          className={[iconButtonClass, 'hover:text-accent'].join(' ')}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={step.label}
+                      maxLength={MAX_STEP_LABEL_LENGTH}
+                      placeholder={strings.flow.labelPlaceholder}
+                      aria-label={strings.flow.labelLangkah}
+                      onChange={(event) =>
+                        updateFlowStepLabel(selected.id, step.id, event.target.value)
+                      }
+                      className="mt-1.5 w-full rounded-[8px] border border-border bg-surface px-2 py-1 text-xs text-text outline-none transition-colors placeholder:text-text-muted focus:border-primary"
+                    />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
 
         <button
           type="button"
