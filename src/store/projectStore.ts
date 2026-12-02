@@ -8,8 +8,18 @@ import type {
 import { create } from 'zustand'
 
 import { loadDoc } from '@/db/repo'
-import { createUuid, formatBlockCode, formatStepCode } from '@/lib/ids'
-import { FLOW_NODE_WIDTH, SINGLE_NODE_WIDTH } from '@/features/canvas/constants'
+import {
+  createUuid,
+  formatBlockCode,
+  formatFolderCode,
+  formatStepCode,
+} from '@/lib/ids'
+import {
+  FLOW_NODE_WIDTH,
+  FOLDER_DEFAULT_HEIGHT,
+  FOLDER_DEFAULT_WIDTH,
+  SINGLE_NODE_WIDTH,
+} from '@/features/canvas/constants'
 import type {
   AppEdge,
   AppNode,
@@ -17,6 +27,7 @@ import type {
   DocViewport,
   FlowData,
   FlowStep,
+  FolderData,
   ProjectDoc,
   SingleData,
 } from '@/types/model'
@@ -30,6 +41,10 @@ export type NewSingleOptions = Partial<
 >
 
 export type NewFlowOptions = Partial<Pick<FlowData, 'title' | 'description' | 'steps'>>
+
+export type NewFolderOptions = Partial<Pick<FolderData, 'title' | 'description'>>
+
+export type FolderDeleteMode = 'saja' | 'isi'
 
 export type ProjectStore = {
   projectId: string | null
@@ -54,6 +69,16 @@ export type ProjectStore = {
   updateSingleData: (nodeId: string, patch: Partial<SingleData>) => void
   addFlowNode: (position: XYPosition, options?: NewFlowOptions) => string
   updateFlowData: (nodeId: string, patch: Partial<FlowData>) => void
+  addFolderNode: (position: XYPosition, options?: NewFolderOptions) => string
+  updateFolderData: (nodeId: string, patch: Partial<FolderData>) => void
+  setNodeParent: (
+    nodeId: string,
+    folderId: string | null,
+    position: XYPosition,
+  ) => void
+  resizeFolder: (folderId: string, width: number, height: number) => void
+  deleteFolder: (folderId: string, mode: FolderDeleteMode) => void
+  selectNode: (nodeId: string) => void
   addFlowSteps: (nodeId: string, assetIds: string[]) => void
   updateFlowStepLabel: (nodeId: string, stepId: string, label: string) => void
   moveFlowStep: (nodeId: string, stepId: string, direction: -1 | 1) => void
@@ -76,6 +101,13 @@ function nextStepNumber(steps: FlowStep[]): number {
       return Number.isFinite(suffix) ? Math.max(max, suffix) : max
     }, 0) + 1
   )
+}
+
+function orderNodes(nodes: AppNode[]): AppNode[] {
+  return [
+    ...nodes.filter((node) => node.type === 'folder'),
+    ...nodes.filter((node) => node.type !== 'folder'),
+  ]
 }
 
 export function buildProjectDoc(state: ProjectStore): ProjectDoc | null {
@@ -131,7 +163,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       }
 
       set({
-        nodes: doc.nodes,
+        nodes: orderNodes(doc.nodes),
         edges: doc.edges.map((edge) => ({
           ...edge,
           type: edge.type ?? 'flow',
@@ -297,6 +329,155 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       ),
       revision: state.revision + 1,
       saveStatus: 'menyimpan',
+    })),
+
+  addFolderNode: (position, options = {}) => {
+    const id = createUuid()
+
+    set((state) => {
+      const counter = state.counters.folder + 1
+      const node: AppNode = {
+        id,
+        type: 'folder',
+        position,
+        data: {
+          code: formatFolderCode(counter),
+          title: options.title ?? '',
+          description: options.description ?? '',
+          tags: [],
+        },
+        selected: true,
+        width: FOLDER_DEFAULT_WIDTH,
+        height: FOLDER_DEFAULT_HEIGHT,
+      }
+
+      return {
+        nodes: [
+          node,
+          ...state.nodes.map((current) =>
+            current.selected ? { ...current, selected: false } : current,
+          ),
+        ],
+        counters: { ...state.counters, folder: counter },
+        titleEditNodeId: null,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    })
+
+    return id
+  },
+
+  updateFolderData: (nodeId, patch) =>
+    set((state) => ({
+      nodes: state.nodes.map((node) =>
+        node.id === nodeId && node.type === 'folder'
+          ? { ...node, data: { ...node.data, ...patch } }
+          : node,
+      ),
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })),
+
+  setNodeParent: (nodeId, folderId, position) =>
+    set((state) => {
+      const node = state.nodes.find((current) => current.id === nodeId)
+
+      if (node === undefined || node.type === 'folder') {
+        return state
+      }
+
+      const nodes = state.nodes.map((current) =>
+        current.id === nodeId
+          ? { ...current, parentId: folderId ?? undefined, position }
+          : current,
+      )
+
+      return {
+        nodes: orderNodes(nodes),
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    }),
+
+  resizeFolder: (folderId, width, height) =>
+    set((state) => {
+      const folder = state.nodes.find(
+        (node) => node.id === folderId && node.type === 'folder',
+      )
+
+      if (folder === undefined) {
+        return state
+      }
+
+      if (folder.width === width && folder.height === height) {
+        return state
+      }
+
+      return {
+        nodes: state.nodes.map((node) =>
+          node.id === folderId ? { ...node, width, height } : node,
+        ),
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    }),
+
+  deleteFolder: (folderId, mode) =>
+    set((state) => {
+      const folder = state.nodes.find(
+        (node) => node.id === folderId && node.type === 'folder',
+      )
+
+      if (folder === undefined) {
+        return state
+      }
+
+      const removedIds = new Set<string>([folderId])
+
+      if (mode === 'isi') {
+        for (const node of state.nodes) {
+          if (node.parentId === folderId) {
+            removedIds.add(node.id)
+          }
+        }
+      }
+
+      const nodes = state.nodes
+        .filter((node) => !removedIds.has(node.id))
+        .map((node) => {
+          if (mode === 'saja' && node.parentId === folderId) {
+            return {
+              ...node,
+              parentId: undefined,
+              position: {
+                x: node.position.x + folder.position.x,
+                y: node.position.y + folder.position.y,
+              },
+            }
+          }
+
+          return node
+        })
+
+      return {
+        nodes: orderNodes(nodes),
+        edges: state.edges.filter(
+          (edge) => !removedIds.has(edge.source) && !removedIds.has(edge.target),
+        ),
+        titleEditNodeId:
+          state.titleEditNodeId !== null && removedIds.has(state.titleEditNodeId)
+            ? null
+            : state.titleEditNodeId,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    }),
+
+  selectNode: (nodeId) =>
+    set((state) => ({
+      nodes: state.nodes.map((node) => ({ ...node, selected: node.id === nodeId })),
+      edges: state.edges.map((edge) => ({ ...edge, selected: false })),
     })),
 
   addFlowSteps: (nodeId, assetIds) =>

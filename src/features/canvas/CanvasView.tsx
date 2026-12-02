@@ -5,8 +5,11 @@ import {
   Panel,
   ReactFlow,
   type Connection,
+  type OnBeforeDelete,
   type OnMove,
+  type OnNodeDrag,
   type ReactFlowInstance,
+  type XYPosition,
 } from '@xyflow/react'
 import { useCallback, useEffect, useState, type DragEvent } from 'react'
 
@@ -17,8 +20,15 @@ import { useImageImport } from '@/features/import/useImageImport'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
 import type { AppEdge, AppNode, DocViewport } from '@/types/model'
-import { MAX_ZOOM, MIN_ZOOM } from './constants'
+import {
+  FOLDER_DEFAULT_HEIGHT,
+  FOLDER_DEFAULT_WIDTH,
+  FOLDER_PADDING,
+  MAX_ZOOM,
+  MIN_ZOOM,
+} from './constants'
 import { edgeTypes } from './edges/edgeTypes'
+import { FolderPanel } from './FolderPanel'
 import { nodeTypes } from './nodes/nodeTypes'
 import { PropertiesPanel } from './PropertiesPanel'
 import { Toolbar } from './Toolbar'
@@ -81,8 +91,117 @@ export function CanvasView() {
     [setViewport],
   )
 
-  const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault()
+  const handleNodeDragStop = useCallback<OnNodeDrag<AppNode>>(
+    (_event, node) => {
+      if (node.type === 'folder' || instance === null) {
+        return
+      }
+
+      const dragged = instance.getInternalNode(node.id)
+
+      if (dragged === undefined) {
+        return
+      }
+
+      const nodeWidth = dragged.measured.width ?? 0
+      const nodeHeight = dragged.measured.height ?? 0
+      const absolute = dragged.internals.positionAbsolute
+      const centerX = absolute.x + nodeWidth / 2
+      const centerY = absolute.y + nodeHeight / 2
+      const state = useProjectStore.getState()
+
+      let targetId: string | null = null
+      let targetPosition: XYPosition | null = null
+      let targetWidth = 0
+      let targetHeight = 0
+
+      for (const candidate of state.nodes) {
+        if (candidate.type !== 'folder') {
+          continue
+        }
+
+        const folder = instance.getInternalNode(candidate.id)
+
+        if (folder === undefined) {
+          continue
+        }
+
+        const folderWidth =
+          folder.measured.width ?? candidate.width ?? FOLDER_DEFAULT_WIDTH
+        const folderHeight =
+          folder.measured.height ?? candidate.height ?? FOLDER_DEFAULT_HEIGHT
+        const folderPosition = folder.internals.positionAbsolute
+
+        if (
+          centerX >= folderPosition.x &&
+          centerX <= folderPosition.x + folderWidth &&
+          centerY >= folderPosition.y &&
+          centerY <= folderPosition.y + folderHeight
+        ) {
+          targetId = candidate.id
+          targetPosition = folderPosition
+          targetWidth = folderWidth
+          targetHeight = folderHeight
+        }
+      }
+
+      const currentParent = dragged.parentId ?? null
+
+      if (targetId === currentParent) {
+        if (targetId !== null && targetPosition !== null) {
+          const needWidth = absolute.x - targetPosition.x + nodeWidth + FOLDER_PADDING
+          const needHeight = absolute.y - targetPosition.y + nodeHeight + FOLDER_PADDING
+
+          if (needWidth > targetWidth || needHeight > targetHeight) {
+            state.resizeFolder(
+              targetId,
+              Math.max(targetWidth, needWidth),
+              Math.max(targetHeight, needHeight),
+            )
+          }
+        }
+
+        return
+      }
+
+      if (targetId !== null && targetPosition !== null) {
+        const relative = {
+          x: absolute.x - targetPosition.x,
+          y: absolute.y - targetPosition.y,
+        }
+
+        state.setNodeParent(node.id, targetId, relative)
+
+        const needWidth = relative.x + nodeWidth + FOLDER_PADDING
+        const needHeight = relative.y + nodeHeight + FOLDER_PADDING
+
+        if (needWidth > targetWidth || needHeight > targetHeight) {
+          state.resizeFolder(
+            targetId,
+            Math.max(targetWidth, needWidth),
+            Math.max(targetHeight, needHeight),
+          )
+        }
+      } else if (currentParent !== null) {
+        state.setNodeParent(node.id, null, { x: absolute.x, y: absolute.y })
+      }
+    },
+    [instance],
+  )
+
+  const handleBeforeDelete = useCallback<OnBeforeDelete<AppNode, AppEdge>>(
+    async ({ nodes: nodesToDelete }) => {
+      if (nodesToDelete.some((node) => node.type === 'folder')) {
+        showToast(strings.folder.hapusLewatTombol, 'info')
+        return false
+      }
+
+      return true
+    },
+    [showToast],
+  )
+
+  const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {    event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
   }, [])
 
@@ -158,6 +277,8 @@ export function CanvasView() {
         onConnect={handleConnect}
         onInit={handleInit}
         onMove={handleMove}
+        onNodeDragStop={handleNodeDragStop}
+        onBeforeDelete={handleBeforeDelete}
         defaultViewport={initialViewport}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
@@ -189,6 +310,7 @@ export function CanvasView() {
       </ReactFlow>
 
       <PropertiesPanel />
+      <FolderPanel instance={instance} />
 
       {isEmpty ? (
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center p-6">

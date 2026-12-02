@@ -14,13 +14,14 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-import { useToast } from '@/app/Toast'
 import { strings } from '@/lib/strings'
 import { useProjectStore, type SaveStatus } from '@/store/projectStore'
 import type { AppEdge, AppNode } from '@/types/model'
 import {
   FIT_VIEW_PADDING,
   FLOW_NODE_WIDTH,
+  FOLDER_DEFAULT_HEIGHT,
+  FOLDER_DEFAULT_WIDTH,
   MAX_ZOOM,
   MIN_ZOOM,
   SINGLE_NODE_WIDTH,
@@ -80,7 +81,6 @@ function Divider() {
 }
 
 export function Toolbar({ instance }: ToolbarProps) {
-  const { showToast } = useToast()
   const mode = useProjectStore((state) => state.mode)
   const setMode = useProjectStore((state) => state.setMode)
   const viewport = useProjectStore((state) => state.viewport)
@@ -88,6 +88,7 @@ export function Toolbar({ instance }: ToolbarProps) {
   const isEmpty = useProjectStore((state) => state.nodes.length === 0)
   const addSingleNode = useProjectStore((state) => state.addSingleNode)
   const addFlowNode = useProjectStore((state) => state.addFlowNode)
+  const addFolderNode = useProjectStore((state) => state.addFolderNode)
   const requestTitleEdit = useProjectStore((state) => state.requestTitleEdit)
 
   const zoomPercent = Math.round(viewport.zoom * 100)
@@ -101,10 +102,6 @@ export function Toolbar({ instance }: ToolbarProps) {
       : saveStatus === 'menyimpan'
         ? 'animate-spin text-primary'
         : 'text-secondary'
-
-  const showSoon = () => {
-    showToast(strings.editor.toolbar.segera, 'info')
-  }
 
   const addBlock = () => {
     if (instance === null) {
@@ -142,6 +139,24 @@ export function Toolbar({ instance }: ToolbarProps) {
     requestTitleEdit(nodeId)
   }
 
+  const addFolder = () => {
+    if (instance === null) {
+      return
+    }
+
+    const center = instance.screenToFlowPosition({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+    })
+
+    const nodeId = addFolderNode({
+      x: center.x - FOLDER_DEFAULT_WIDTH / 2,
+      y: center.y - FOLDER_DEFAULT_HEIGHT / 2,
+    })
+
+    requestTitleEdit(nodeId)
+  }
+
   const zoomIn = () => {
     void instance?.zoomIn({ duration: ZOOM_DURATION_MS })
   }
@@ -170,7 +185,7 @@ export function Toolbar({ instance }: ToolbarProps) {
         onClick={addBlock}
       />
       <ToolButton label={strings.editor.toolbar.tambahFlow} icon={Workflow} onClick={addFlow} />
-      <ToolButton label={strings.editor.toolbar.tambahFolder} icon={FolderPlus} onClick={showSoon} />
+      <ToolButton label={strings.editor.toolbar.tambahFolder} icon={FolderPlus} onClick={addFolder} />
 
       <Divider />
 
