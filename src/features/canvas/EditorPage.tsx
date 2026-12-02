@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { ThemeToggle } from '@/app/ThemeToggle'
 import { useToast } from '@/app/Toast'
 import { strings } from '@/lib/strings'
+import { shouldWarnLowQuota } from '@/lib/storage'
 import { useProjectStore } from '@/store/projectStore'
 import { CanvasView } from './CanvasView'
 import { useAutosave } from './useAutosave'
@@ -47,6 +48,18 @@ export function EditorPage({ projectId }: EditorPageProps) {
       showToast(strings.editor.toast.muatGagal, 'galat')
     }
   }, [failed, showToast])
+
+  useEffect(() => {
+    if (!ready) {
+      return
+    }
+
+    void shouldWarnLowQuota().then((warn) => {
+      if (warn) {
+        showToast(strings.editor.toast.kuotaMenipis, 'galat')
+      }
+    })
+  }, [ready, showToast])
 
   return (
     <div className="flex h-full flex-col bg-bg text-text">

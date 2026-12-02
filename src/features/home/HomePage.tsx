@@ -1,4 +1,11 @@
-import { AlertTriangle, FileArchive, Layers, Plus, RefreshCw } from 'lucide-react'
+import {
+  AlertTriangle,
+  FileArchive,
+  FlaskConical,
+  Layers,
+  Plus,
+  RefreshCw,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { ThemeToggle } from '@/app/ThemeToggle'
@@ -139,6 +146,24 @@ export function HomePage() {
     }
   }
 
+  const handleSeed = async () => {
+    if (!import.meta.env.DEV) {
+      return
+    }
+
+    setBusy(true)
+
+    try {
+      const { seedTestProject } = await import('@/dev/seedTestData')
+      const project = await seedTestProject()
+      navigate(`/p/${project.id}`)
+    } catch {
+      showToast(strings.dev.dataUjiGagal, 'galat')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const openCreateDialog = () => setNameDialog({ mode: 'buat' })
   const closeNameDialog = () => {
     if (!busy) {
@@ -167,6 +192,17 @@ export function HomePage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <ThemeToggle />
+            {import.meta.env.DEV ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleSeed()}
+                className={secondaryButtonClass}
+              >
+                <FlaskConical size={16} aria-hidden="true" />
+                {strings.dev.dataUji}
+              </button>
+            ) : null}
             <span title={strings.beranda.segera} className="inline-flex">
               <button
                 type="button"

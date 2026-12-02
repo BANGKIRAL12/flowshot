@@ -4,6 +4,7 @@ import { useCallback } from 'react'
 import { useToast } from '@/app/Toast'
 import { IMPORT_GAP, SINGLE_NODE_WIDTH } from '@/features/canvas/constants'
 import { strings } from '@/lib/strings'
+import { isQuotaExceededError } from '@/lib/storage'
 import { useProjectStore } from '@/store/projectStore'
 import type { Asset, SingleMediaKind } from '@/types/model'
 import { ImportError, importImage } from './image'
@@ -72,7 +73,10 @@ export function useImageImport(): (files: File[], target: ImageImportTarget) => 
             imported.push({ asset, mediaKind: 'image', frameAssetIds: [] })
           }
         } catch (error) {
-          if (error instanceof ImportError) {
+          if (isQuotaExceededError(error)) {
+            useProjectStore.getState().setSaveStatus('gagal')
+            showToast(strings.editor.toast.penyimpananPenuh, 'galat')
+          } else if (error instanceof ImportError) {
             if (error.code === 'UNSUPPORTED') {
               showToast(strings.impor.formatTidakDidukung, 'galat')
             } else if (error.code === 'TOO_LARGE') {

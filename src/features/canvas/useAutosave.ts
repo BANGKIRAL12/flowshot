@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useToast } from '@/app/Toast'
 import { saveDoc } from '@/db/repo'
 import { strings } from '@/lib/strings'
+import { isQuotaExceededError, shouldWarnLowQuota } from '@/lib/storage'
 import { buildProjectDoc, useProjectStore } from '@/store/projectStore'
 
 const AUTOSAVE_DELAY_MS = 800
@@ -61,7 +62,13 @@ export function useAutosave(projectId: string | null): void {
         if (latest.revision === revisionToSave) {
           latest.setSaveStatus('tersimpan')
         }
-      } catch {
+
+        void shouldWarnLowQuota().then((warn) => {
+          if (warn) {
+            showToast(strings.editor.toast.kuotaMenipis, 'galat')
+          }
+        })
+      } catch (error) {
         const latest = useProjectStore.getState()
 
         if (latest.projectId !== doc.projectId) {
@@ -69,7 +76,12 @@ export function useAutosave(projectId: string | null): void {
         }
 
         latest.setSaveStatus('gagal')
-        showToast(strings.editor.toast.simpanGagal, 'galat')
+        showToast(
+          isQuotaExceededError(error)
+            ? strings.editor.toast.penyimpananPenuh
+            : strings.editor.toast.simpanGagal,
+          'galat',
+        )
       }
     }
 

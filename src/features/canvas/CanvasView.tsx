@@ -519,6 +519,7 @@ export function CanvasView() {
         onPaneClick={closeContextMenu}
         onBeforeDelete={handleBeforeDelete}
         defaultViewport={initialViewport}
+        onlyRenderVisibleElements
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         panOnDrag={mode === 'pilih' ? [1, 2] : true}

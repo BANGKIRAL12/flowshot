@@ -15,6 +15,10 @@ export const strings = {
     tidakDitemukan: 'Proyek tidak ditemukan.',
     salinanSuffix: ' (salinan)',
   },
+  dev: {
+    dataUji: 'Buat data uji (150 block)',
+    dataUjiGagal: 'Gagal membuat data uji.',
+  },
   tema: {
     label: 'Tema',
     terang: 'Terang',
@@ -105,6 +109,10 @@ export const strings = {
     toast: {
       muatGagal: 'Gagal memuat proyek.',
       simpanGagal: 'Gagal menyimpan perubahan. Coba lagi.',
+      kuotaMenipis:
+        'Sisa ruang penyimpanan kurang dari 10%. Ekspor proyek (.zip) lalu hapus proyek lama.',
+      penyimpananPenuh:
+        'Penyimpanan penuh, ekspor proyek (.zip) lalu hapus proyek lama',
     },
   },
   tag: {

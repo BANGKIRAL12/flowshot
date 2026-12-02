@@ -7,7 +7,7 @@ import type {
 } from '@xyflow/react'
 import { create } from 'zustand'
 
-import { loadDoc } from '@/db/repo'
+import { gcOrphanAssets, loadDoc } from '@/db/repo'
 import {
   createUuid,
   formatBlockCode,
@@ -273,6 +273,12 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
 
       if (!doc) {
         set({ loadStatus: 'galat' })
+        return
+      }
+
+      await gcOrphanAssets(projectId).catch(() => undefined)
+
+      if (get().projectId !== projectId) {
         return
       }
 

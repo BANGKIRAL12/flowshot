@@ -1,24 +1,30 @@
 type CacheEntry = {
   url: string
   blob: Blob
+  refs: number
 }
 
 const cache = new Map<string, CacheEntry>()
 
-export function getObjectUrl(assetId: string, blob: Blob): string {
+export function acquireObjectUrl(assetId: string, blob: Blob): string {
   const cached = cache.get(assetId)
 
-  if (cached && cached.blob === blob) {
+  if (cached !== undefined && cached.blob === blob) {
+    cached.refs += 1
     return cached.url
   }
 
-  if (cached) {
+  if (cached !== undefined) {
     URL.revokeObjectURL(cached.url)
   }
 
   const url = URL.createObjectURL(blob)
-  cache.set(assetId, { url, blob })
+  cache.set(assetId, { url, blob, refs: 1 })
   return url
+}
+
+export function getObjectUrl(assetId: string, blob: Blob): string {
+  return acquireObjectUrl(assetId, blob)
 }
 
 export function hasObjectUrl(assetId: string): boolean {
@@ -28,7 +34,13 @@ export function hasObjectUrl(assetId: string): boolean {
 export function releaseObjectUrl(assetId: string): void {
   const cached = cache.get(assetId)
 
-  if (!cached) {
+  if (cached === undefined) {
+    return
+  }
+
+  cached.refs -= 1
+
+  if (cached.refs > 0) {
     return
   }
 
