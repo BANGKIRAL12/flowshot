@@ -1,12 +1,25 @@
-import type { OnEdgesChange, OnNodesChange, Viewport } from '@xyflow/react'
+import type { OnEdgesChange, OnNodesChange, Viewport, XYPosition } from '@xyflow/react'
 import { create } from 'zustand'
 
 import { loadDoc } from '@/db/repo'
-import type { AppEdge, AppNode, DocCounters, DocViewport, ProjectDoc } from '@/types/model'
+import { createUuid, formatBlockCode } from '@/lib/ids'
+import { SINGLE_NODE_WIDTH } from '@/features/canvas/constants'
+import type {
+  AppEdge,
+  AppNode,
+  DocCounters,
+  DocViewport,
+  ProjectDoc,
+  SingleData,
+} from '@/types/model'
 
 export type CanvasMode = 'pilih' | 'tangan'
 export type LoadStatus = 'idle' | 'memuat' | 'siap' | 'galat'
 export type SaveStatus = 'tersimpan' | 'menyimpan' | 'gagal'
+
+export type NewSingleOptions = Partial<
+  Pick<SingleData, 'title' | 'description' | 'mediaKind' | 'assetId' | 'frameAssetIds'>
+>
 
 export type ProjectStore = {
   projectId: string | null
@@ -18,6 +31,7 @@ export type ProjectStore = {
   loadStatus: LoadStatus
   saveStatus: SaveStatus
   revision: number
+  titleEditNodeId: string | null
   hydrate: (projectId: string) => Promise<void>
   onNodesChange: OnNodesChange<AppNode>
   onEdgesChange: OnEdgesChange<AppEdge>
@@ -26,6 +40,11 @@ export type ProjectStore = {
   setViewport: (viewport: Viewport) => void
   setMode: (mode: CanvasMode) => void
   setSaveStatus: (saveStatus: SaveStatus) => void
+  addSingleNode: (position: XYPosition, options?: NewSingleOptions) => string
+  updateSingleData: (nodeId: string, patch: Partial<SingleData>) => void
+  removeNode: (nodeId: string) => void
+  clearSelection: () => void
+  requestTitleEdit: (nodeId: string | null) => void
 }
 
 const emptyViewport: DocViewport = { x: 0, y: 0, zoom: 1 }
@@ -55,6 +74,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   loadStatus: 'idle',
   saveStatus: 'tersimpan',
   revision: 0,
+  titleEditNodeId: null,
 
   hydrate: async (projectId) => {
     set({
@@ -67,6 +87,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       loadStatus: 'memuat',
       saveStatus: 'tersimpan',
       revision: 0,
+      titleEditNodeId: null,
     })
 
     try {
@@ -89,6 +110,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
         loadStatus: 'siap',
         saveStatus: 'tersimpan',
         revision: 0,
+        titleEditNodeId: null,
       })
     } catch {
       if (get().projectId === projectId) {
@@ -146,4 +168,78 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   setMode: (mode) => set({ mode }),
   setSaveStatus: (saveStatus) => set({ saveStatus }),
+
+  addSingleNode: (position, options = {}) => {
+    const id = createUuid()
+
+    set((state) => {
+      const counter = state.counters.block + 1
+      const node: AppNode = {
+        id,
+        type: 'single',
+        position,
+        data: {
+          code: formatBlockCode(counter),
+          title: options.title ?? '',
+          description: options.description ?? '',
+          tags: [],
+          mediaKind: options.mediaKind ?? null,
+          assetId: options.assetId ?? null,
+          frameAssetIds: options.frameAssetIds ?? [],
+        },
+        selected: true,
+        style: { width: SINGLE_NODE_WIDTH },
+      }
+
+      return {
+        nodes: [
+          ...state.nodes.map((current) =>
+            current.selected ? { ...current, selected: false } : current,
+          ),
+          node,
+        ],
+        counters: { ...state.counters, block: counter },
+        titleEditNodeId: null,
+        revision: state.revision + 1,
+        saveStatus: 'menyimpan',
+      }
+    })
+
+    return id
+  },
+
+  updateSingleData: (nodeId, patch) =>
+    set((state) => ({
+      nodes: state.nodes.map((node) =>
+        node.id === nodeId && node.type === 'single'
+          ? { ...node, data: { ...node.data, ...patch } }
+          : node,
+      ),
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })),
+
+  removeNode: (nodeId) =>
+    set((state) => ({
+      nodes: state.nodes.filter((node) => node.id !== nodeId),
+      edges: state.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+      titleEditNodeId: state.titleEditNodeId === nodeId ? null : state.titleEditNodeId,
+      revision: state.revision + 1,
+      saveStatus: 'menyimpan',
+    })),
+
+  clearSelection: () =>
+    set((state) => {
+      if (!state.nodes.some((node) => node.selected)) {
+        return state
+      }
+
+      return {
+        nodes: state.nodes.map((node) =>
+          node.selected ? { ...node, selected: false } : node,
+        ),
+      }
+    }),
+
+  requestTitleEdit: (nodeId) => set({ titleEditNodeId: nodeId }),
 }))

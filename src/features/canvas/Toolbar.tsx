@@ -18,7 +18,13 @@ import { useToast } from '@/app/Toast'
 import { strings } from '@/lib/strings'
 import { useProjectStore, type SaveStatus } from '@/store/projectStore'
 import type { AppEdge, AppNode } from '@/types/model'
-import { FIT_VIEW_PADDING, MAX_ZOOM, MIN_ZOOM, ZOOM_DURATION_MS } from './constants'
+import {
+  FIT_VIEW_PADDING,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  SINGLE_NODE_WIDTH,
+  ZOOM_DURATION_MS,
+} from './constants'
 
 type ToolbarProps = {
   instance: ReactFlowInstance<AppNode, AppEdge> | null
@@ -79,6 +85,8 @@ export function Toolbar({ instance }: ToolbarProps) {
   const viewport = useProjectStore((state) => state.viewport)
   const saveStatus = useProjectStore((state) => state.saveStatus)
   const isEmpty = useProjectStore((state) => state.nodes.length === 0)
+  const addSingleNode = useProjectStore((state) => state.addSingleNode)
+  const requestTitleEdit = useProjectStore((state) => state.requestTitleEdit)
 
   const zoomPercent = Math.round(viewport.zoom * 100)
   const atMinZoom = viewport.zoom <= MIN_ZOOM + 0.0001
@@ -94,6 +102,24 @@ export function Toolbar({ instance }: ToolbarProps) {
 
   const showSoon = () => {
     showToast(strings.editor.toolbar.segera, 'info')
+  }
+
+  const addBlock = () => {
+    if (instance === null) {
+      return
+    }
+
+    const center = instance.screenToFlowPosition({
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 2,
+    })
+
+    const nodeId = addSingleNode({
+      x: center.x - SINGLE_NODE_WIDTH / 2,
+      y: center.y - 120,
+    })
+
+    requestTitleEdit(nodeId)
   }
 
   const zoomIn = () => {
@@ -121,7 +147,7 @@ export function Toolbar({ instance }: ToolbarProps) {
       <ToolButton
         label={strings.editor.toolbar.tambahBlock}
         icon={SquarePlus}
-        onClick={showSoon}
+        onClick={addBlock}
       />
       <ToolButton label={strings.editor.toolbar.tambahFlow} icon={Workflow} onClick={showSoon} />
       <ToolButton label={strings.editor.toolbar.tambahFolder} icon={FolderPlus} onClick={showSoon} />

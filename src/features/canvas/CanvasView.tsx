@@ -6,14 +6,17 @@ import {
   type OnMove,
   type ReactFlowInstance,
 } from '@xyflow/react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState, type DragEvent } from 'react'
 
 import '@xyflow/react/dist/style.css'
 
+import { useImageImport } from '@/features/import/useImageImport'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
 import type { AppEdge, AppNode, DocViewport } from '@/types/model'
 import { MAX_ZOOM, MIN_ZOOM } from './constants'
+import { nodeTypes } from './nodes/nodeTypes'
+import { PropertiesPanel } from './PropertiesPanel'
 import { Toolbar } from './Toolbar'
 
 export function CanvasView() {
@@ -28,6 +31,7 @@ export function CanvasView() {
   const [initialViewport] = useState<DocViewport>(() => ({
     ...useProjectStore.getState().viewport,
   }))
+  const importImages = useImageImport()
 
   const handleInit = useCallback((reactFlowInstance: ReactFlowInstance<AppNode, AppEdge>) => {
     setInstance(reactFlowInstance)
@@ -40,11 +44,77 @@ export function CanvasView() {
     [setViewport],
   )
 
+  const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }, [])
+
+  const handleDrop = useCallback(
+    (event: DragEvent<HTMLDivElement>) => {
+      event.preventDefault()
+
+      const files = Array.from(event.dataTransfer.files)
+
+      if (files.length === 0 || instance === null) {
+        return
+      }
+
+      const position = instance.screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      })
+
+      void importImages(files, { position })
+    },
+    [importImages, instance],
+  )
+
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
+      const target = event.target
+
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA')
+      ) {
+        return
+      }
+
+      const files = Array.from(event.clipboardData?.files ?? [])
+
+      if (files.length === 0 || instance === null) {
+        return
+      }
+
+      event.preventDefault()
+
+      const position = instance.screenToFlowPosition({
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      })
+
+      void importImages(files, { position })
+    }
+
+    window.addEventListener('paste', handlePaste)
+
+    return () => {
+      window.removeEventListener('paste', handlePaste)
+    }
+  }, [importImages, instance])
+
   return (
-    <div className="relative h-full w-full bg-bg">
+    <div
+      className="relative h-full w-full bg-bg"
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
       <ReactFlow<AppNode, AppEdge>
         nodes={nodes}
         edges={edges}
+        nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onInit={handleInit}
@@ -76,6 +146,8 @@ export function CanvasView() {
           <Toolbar instance={instance} />
         </Panel>
       </ReactFlow>
+
+      <PropertiesPanel />
 
       {isEmpty ? (
         <div className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center p-6">

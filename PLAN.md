@@ -169,7 +169,7 @@ Estimasi: **R** = ringan, **S** = sedang, **T** = tinggi (satu sesi agent; T bis
 - **Kriteria selesai:** semua butir Definisi Selesai (PRD bagian 15) tercentang; situs publik dapat diakses, memuat, dan berfungsi offline setelah kunjungan pertama; tidak ada dependensi di luar bagian 6 PRD.
 
 ## Progres
-- [x] S01  - [x] S02  - [x] S03  - [x] S04  - [ ] S05
+- [x] S01  - [x] S02  - [x] S03  - [x] S04  - [x] S05
 - Catatan S01: `--dot-grid` mode gelap (#3A3431) ditambahkan karena PRD tidak mencantumkannya.
 - [ ] S06  - [ ] S07  - [ ] S08  - [ ] S09  - [ ] S10
 - [ ] S11  - [ ] S12  - [ ] S13  - [ ] S14  - [ ] S15
