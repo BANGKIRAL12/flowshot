@@ -26,3 +26,21 @@ export function formatDuration(seconds: number): string {
 
   return `${minutes}:${String(remaining).padStart(2, '0')}`
 }
+
+const sizeFormatter = new Intl.NumberFormat('id-ID', {
+  maximumFractionDigits: 1,
+})
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 KB'
+  }
+
+  const kb = bytes / 1024
+
+  if (kb < 1024) {
+    return `${sizeFormatter.format(kb)} KB`
+  }
+
+  return `${sizeFormatter.format(kb / 1024)} MB`
+}

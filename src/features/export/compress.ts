@@ -1,7 +1,18 @@
-export const MEDIUM_PRESET = {
-  maxSide: 1280,
-  quality: 0.75,
-} as const
+export type ExportQuality = 'rendah' | 'sedang' | 'tinggi'
+
+export type QualityPreset = {
+  maxSide: number
+  quality: number
+  bytesPerPixel: number
+}
+
+export const QUALITY_PRESETS: Record<ExportQuality, QualityPreset> = {
+  rendah: { maxSide: 800, quality: 0.6, bytesPerPixel: 0.18 },
+  sedang: { maxSide: 1280, quality: 0.75, bytesPerPixel: 0.3 },
+  tinggi: { maxSide: 1920, quality: 0.85, bytesPerPixel: 0.45 },
+}
+
+export const MEDIUM_PRESET = QUALITY_PRESETS.sedang
 
 export type CompressedImage = {
   blob: Blob
@@ -16,17 +27,35 @@ type DecodedImage = {
   dispose: () => void
 }
 
-async function decodeImage(blob: Blob): Promise<DecodedImage> {
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted === true) {
+    throw new DOMException('Ekspor dibatalkan.', 'AbortError')
+  }
+}
+
+async function decodeImage(blob: Blob, signal?: AbortSignal): Promise<DecodedImage> {
+  throwIfAborted(signal)
+
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await createImageBitmap(blob)
+
+      if (signal?.aborted === true) {
+        bitmap.close()
+        throwIfAborted(signal)
+      }
+
       return {
         source: bitmap,
         width: bitmap.width,
         height: bitmap.height,
         dispose: () => bitmap.close(),
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw error
+      }
+
       // Coba fallback lewat elemen gambar di bawah.
     }
   }
@@ -38,6 +67,7 @@ async function decodeImage(blob: Blob): Promise<DecodedImage> {
     image.decoding = 'async'
     image.src = url
     await image.decode()
+    throwIfAborted(signal)
 
     return {
       source: image,
@@ -75,10 +105,14 @@ export async function compressImage(
   source: Blob,
   maxSide: number = MEDIUM_PRESET.maxSide,
   quality: number = MEDIUM_PRESET.quality,
+  signal?: AbortSignal,
 ): Promise<CompressedImage> {
-  const decoded = await decodeImage(source)
+  throwIfAborted(signal)
+  const decoded = await decodeImage(source, signal)
 
   try {
+    throwIfAborted(signal)
+
     if (decoded.width === 0 || decoded.height === 0) {
       throw new Error('Ukuran gambar tidak valid.')
     }
@@ -100,12 +134,12 @@ export async function compressImage(
     context.fillStyle = '#ffffff'
     context.fillRect(0, 0, width, height)
     context.drawImage(decoded.source, 0, 0, width, height)
+    throwIfAborted(signal)
 
-    return {
-      blob: await canvasToBlob(canvas, 'image/jpeg', quality),
-      width,
-      height,
-    }
+    const blob = await canvasToBlob(canvas, 'image/jpeg', quality)
+    throwIfAborted(signal)
+
+    return { blob, width, height }
   } finally {
     decoded.dispose()
   }

@@ -6,9 +6,20 @@ import type {
   Asset,
   FlowNode,
   FolderNode,
+  ProjectDoc,
   SingleNode,
 } from '@/types/model'
-import { blobToDataUrl, compressImage, MEDIUM_PRESET } from './compress'
+import {
+  blobToDataUrl,
+  compressImage,
+  QUALITY_PRESETS,
+} from './compress'
+import {
+  DEFAULT_EXPORT_OPTIONS,
+  filterDocByScope,
+  type ExportOptions,
+  type ExportProgress,
+} from './estimate'
 import {
   buildExportOrder,
   type ExportBlock,
@@ -21,7 +32,10 @@ type BuildContext = {
   assetMap: Map<string, Asset>
   outgoing: Map<string, AppEdge[]>
   incoming: Map<string, AppEdge[]>
-  dataUriCache: Map<string, Promise<string>>
+  dataUriCache: Map<string, string>
+  includedBlockIds: Set<string>
+  includeVideos: boolean
+  signal?: AbortSignal
 }
 
 const STYLE = `
@@ -46,6 +60,7 @@ article{border:1px solid #e7dfd3;border-radius:14px;background:#fff;padding:16px
 .tags{color:#78716c;font-size:12px;margin:0 0 12px}
 figure{margin:0 0 12px}
 img{display:block;max-width:100%;height:auto;border:1px solid #e7dfd3;border-radius:8px;background:#fff}
+video{display:block;max-width:100%;height:auto;margin:0 0 12px;border:1px solid #e7dfd3;border-radius:8px;background:#000}
 figcaption{color:#78716c;font-size:12px;font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;margin-top:6px}
 ol.langkah{list-style:none;margin:0;padding:0}
 ol.langkah li{margin:0 0 8px}
@@ -139,18 +154,14 @@ function countImages(order: ExportOrder, assetMap: Map<string, Asset>): number {
   return count
 }
 
-function imageDataUri(context: BuildContext, asset: Asset): Promise<string> {
+function imageDataUri(context: BuildContext, asset: Asset): string {
   const cached = context.dataUriCache.get(asset.id)
 
-  if (cached !== undefined) {
-    return cached
+  if (cached === undefined) {
+    throw new Error('Aset belum siap diekspor.')
   }
 
-  const promise = compressImage(asset.blob).then((compressed) =>
-    blobToDataUrl(compressed.blob),
-  )
-  context.dataUriCache.set(asset.id, promise)
-  return promise
+  return cached
 }
 
 function figureHtml(
@@ -159,11 +170,9 @@ function figureHtml(
   alt: string,
   caption: string,
   asset: Asset,
-): Promise<string> {
-  return imageDataUri(context, asset).then(
-    (src) =>
-      `<figure id="${escapeHtml(id)}"><img alt="${escapeHtml(alt)}" src="${src}"><figcaption>${escapeHtml(caption)}</figcaption></figure>`,
-  )
+): string {
+  const src = imageDataUri(context, asset)
+  return `<figure id="${escapeHtml(id)}"><img alt="${escapeHtml(alt)}" src="${src}"><figcaption>${escapeHtml(caption)}</figcaption></figure>`
 }
 
 function edgeTargetText(edge: AppEdge, context: BuildContext): string {
@@ -187,26 +196,57 @@ function edgeSourceText(edge: AppEdge, context: BuildContext): string {
 function renderConnections(nodeId: string, context: BuildContext): string {
   const outgoing = context.outgoing.get(nodeId) ?? []
   const incoming = context.incoming.get(nodeId) ?? []
+  const outgoingInside = outgoing.filter((edge) =>
+    context.includedBlockIds.has(edge.target),
+  )
+  const outgoingOutside = outgoing.filter(
+    (edge) => !context.includedBlockIds.has(edge.target),
+  )
+  const incomingInside = incoming.filter((edge) =>
+    context.includedBlockIds.has(edge.source),
+  )
+  const incomingOutside = incoming.filter(
+    (edge) => !context.includedBlockIds.has(edge.source),
+  )
   const keluar =
-    outgoing.length === 0
+    outgoingInside.length === 0
       ? '—'
-      : outgoing
+      : outgoingInside
           .map((edge) => `→ ${edgeTargetText(edge, context)}`)
           .join('; ')
   const masuk =
-    incoming.length === 0
+    incomingInside.length === 0
       ? '—'
-      : incoming
+      : incomingInside
           .map((edge) => `${edgeSourceText(edge, context)} →`)
           .join('; ')
+  const references: string[] = []
 
-  return `<p class="masuk">Masuk dari: ${masuk}</p><p class="keluar">Keluar: ${keluar}</p>`
+  if (outgoingOutside.length > 0) {
+    references.push(
+      `Rujukan keluar cakupan: ${outgoingOutside
+        .map((edge) => `→ ${edgeTargetText(edge, context)}`)
+        .join('; ')}`,
+    )
+  }
+
+  if (incomingOutside.length > 0) {
+    references.push(
+      `Rujukan masuk dari luar cakupan: ${incomingOutside
+        .map((edge) => `${edgeSourceText(edge, context)} →`)
+        .join('; ')}`,
+    )
+  }
+
+  const referenceHtml =
+    references.length === 0
+      ? ''
+      : `<p class="catatan">${references.join('<br>')}</p>`
+
+  return `<p class="masuk">Masuk dari: ${masuk}</p><p class="keluar">Keluar: ${keluar}</p>${referenceHtml}`
 }
 
-async function renderSingle(
-  block: ExportBlock,
-  context: BuildContext,
-): Promise<string> {
+function renderSingle(block: ExportBlock, context: BuildContext): string {
   const node = block.node as SingleNode
   const code = node.data.code
   const title = displayTitle(node.data.title)
@@ -238,7 +278,7 @@ async function renderSingle(
 
         const frameCode = `${code}.f${index + 1}`
         out.push(
-          await figureHtml(
+          figureHtml(
             context,
             frameCode,
             `${frameCode} ${title}`,
@@ -252,14 +292,22 @@ async function renderSingle(
     if (asset !== undefined) {
       const duration =
         asset.duration === undefined ? '' : ` (${formatTimestamp(asset.duration)})`
+      const videoNote =
+        context.includeVideos ? '' : ' — video asli tidak disertakan'
       out.push(
-        `<p class="catatan">Video: ${escapeHtml(asset.name)}${escapeHtml(duration)}</p>`,
+        `<p class="catatan">Video: ${escapeHtml(asset.name)}${escapeHtml(duration)}${escapeHtml(videoNote)}</p>`,
       )
+
+      if (context.includeVideos) {
+        out.push(
+          `<video controls preload="metadata" src="${imageDataUri(context, asset)}"></video>`,
+        )
+      }
     }
   } else if (asset !== undefined) {
     const figureCode = `${code}.1`
     out.push(
-      await figureHtml(
+      figureHtml(
         context,
         figureCode,
         `${figureCode} ${title}`,
@@ -276,10 +324,7 @@ async function renderSingle(
   return out.join('')
 }
 
-async function renderFlow(
-  block: ExportBlock,
-  context: BuildContext,
-): Promise<string> {
+function renderFlow(block: ExportBlock, context: BuildContext): string {
   const node = block.node as FlowNode
   const code = node.data.code
   const title = displayTitle(node.data.title)
@@ -314,7 +359,7 @@ async function renderFlow(
         )
       } else {
         out.push(
-          await figureHtml(
+          figureHtml(
             context,
             step.code,
             `${step.code} ${title}`,
@@ -539,21 +584,150 @@ function renderFlowData(
   return serializeJson(data)
 }
 
-export async function buildHtmlExport(projectId: string): Promise<Blob> {
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted === true) {
+    throw new DOMException('Ekspor dibatalkan.', 'AbortError')
+  }
+}
+
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 0)
+  })
+}
+
+function collectEmbedAssets(
+  order: ExportOrder,
+  assetMap: Map<string, Asset>,
+  includeVideos: boolean,
+): Asset[] {
+  const ids = new Set<string>()
+
+  for (const { node } of order.topological) {
+    if (node.type === 'single') {
+      const asset =
+        node.data.assetId === null
+          ? undefined
+          : assetMap.get(node.data.assetId)
+
+      if (asset?.kind === 'video') {
+        if (includeVideos) {
+          ids.add(asset.id)
+        }
+
+        for (const frameId of node.data.frameAssetIds) {
+          ids.add(frameId)
+        }
+      } else if (asset !== undefined) {
+        ids.add(asset.id)
+      }
+    } else {
+      for (const step of node.data.steps) {
+        const asset = assetMap.get(step.assetId)
+
+        if (asset !== undefined && asset.kind !== 'video') {
+          ids.add(step.assetId)
+        }
+      }
+    }
+  }
+
+  return [...ids]
+    .map((id) => assetMap.get(id))
+    .filter((asset): asset is Asset => asset !== undefined)
+}
+
+async function preprocessAssets(
+  assets: Asset[],
+  preset: { maxSide: number; quality: number },
+  context: BuildContext,
+  onProgress?: (progress: ExportProgress) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  let done = 0
+
+  for (const asset of assets) {
+    throwIfAborted(signal)
+
+    let uri: string
+
+    if (asset.kind === 'video') {
+      uri = await blobToDataUrl(asset.blob)
+    } else {
+      const compressed = await compressImage(
+        asset.blob,
+        preset.maxSide,
+        preset.quality,
+        signal,
+      )
+      uri = await blobToDataUrl(compressed.blob)
+    }
+
+    throwIfAborted(signal)
+    context.dataUriCache.set(asset.id, uri)
+    done += 1
+    onProgress?.({ done, total: assets.length, assetName: asset.name })
+    await yieldToUi()
+  }
+}
+
+function qualityLabel(preset: { maxSide: number; quality: number }): string {
+  const quality = preset.quality.toFixed(2).replace('.', ',')
+  return `sisi maks ${preset.maxSide} px, JPEG ${quality}`
+}
+
+function scopeLabel(
+  scope: ExportOptions['scope'],
+  doc: ProjectDoc,
+  blockIds: Set<string>,
+): string {
+  if (scope.kind === 'semua') {
+    return 'Semua block'
+  }
+
+  if (scope.kind === 'folder') {
+    const folder = doc.nodes.find(
+      (node) => node.type === 'folder' && node.id === scope.folderId,
+    )
+
+    if (folder === undefined) {
+      return 'Folder'
+    }
+
+    return `Folder ${folder.data.code} · ${displayTitle(folder.data.title)}`
+  }
+
+  return `Block terpilih (${blockIds.size} block)`
+}
+
+export async function buildHtmlExport(
+  projectId: string,
+  options: ExportOptions = DEFAULT_EXPORT_OPTIONS,
+  onProgress?: (progress: ExportProgress) => void,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  throwIfAborted(signal)
   const [project, doc] = await Promise.all([getProject(projectId), loadDoc(projectId)])
 
   if (project === undefined || doc === undefined) {
     throw new Error('Proyek tidak ditemukan.')
   }
 
+  throwIfAborted(signal)
+
   const projectName = project.name.trim() === '' ? '(tanpa nama)' : project.name
-  const order = buildExportOrder(doc)
+  const scoped = filterDocByScope(doc, options.scope)
+  const order = buildExportOrder(scoped.doc)
   const assetMap = await loadAssetMap(order)
+  throwIfAborted(signal)
   const nodeById = new Map<string, AppNode>(
     doc.nodes.map((node) => [node.id, node]),
   )
   const edges = doc.edges.filter(
     (edge) => nodeById.has(edge.source) && nodeById.has(edge.target),
+  )
+  const scopedEdges = edges.filter(
+    (edge) => scoped.blockIds.has(edge.source) && scoped.blockIds.has(edge.target),
   )
   const outgoing = new Map<string, AppEdge[]>()
   const incoming = new Map<string, AppEdge[]>()
@@ -563,13 +737,27 @@ export async function buildHtmlExport(projectId: string): Promise<Blob> {
     incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), edge])
   }
 
+  const preset = QUALITY_PRESETS[options.quality]
   const context: BuildContext = {
     nodeById,
     assetMap,
     outgoing,
     incoming,
     dataUriCache: new Map(),
+    includedBlockIds: scoped.blockIds,
+    includeVideos: options.includeVideos,
+    signal,
   }
+
+  await preprocessAssets(
+    collectEmbedAssets(order, assetMap, options.includeVideos),
+    preset,
+    context,
+    onProgress,
+    signal,
+  )
+  throwIfAborted(signal)
+
   const exportedAt = new Date()
   const imageCount = countImages(order, assetMap)
   const folderCount = order.folders.length
@@ -585,8 +773,8 @@ export async function buildHtmlExport(projectId: string): Promise<Blob> {
   parts.push(`<style>${STYLE}</style></head><body>`)
   parts.push(
     `<header><h1>${escapeHtml(projectName)}</h1>` +
-      `<p class="ringkasan">Diekspor ${escapeHtml(exportedAt.toLocaleString('id-ID'))} · ${folderCount} folder · ${blockCount} block · ${imageCount} gambar · ${edges.length} panah</p>` +
-      `<p class="meta">Kualitas gambar: ${escapeHtml(`Sedang (sisi maks ${MEDIUM_PRESET.maxSide} px, JPEG ${String(MEDIUM_PRESET.quality).replace('.', ',')})`)} · Cakupan: Semua block</p>` +
+      `<p class="ringkasan">Diekspor ${escapeHtml(exportedAt.toLocaleString('id-ID'))} · ${folderCount} folder · ${blockCount} block · ${imageCount} gambar · ${scopedEdges.length} panah</p>` +
+      `<p class="meta">Kualitas gambar: ${escapeHtml(qualityLabel(preset))} · Cakupan: ${escapeHtml(scopeLabel(options.scope, doc, scoped.blockIds))} · Video asli: ${options.includeVideos ? 'disertakan' : 'tidak disertakan'}</p>` +
       '</header>',
   )
   parts.push(
@@ -598,17 +786,19 @@ export async function buildHtmlExport(projectId: string): Promise<Blob> {
       '<li>Semua gambar adalah screenshot aplikasi referensi yang disusun pengguna; gunakan ID tetap saat merujuk layar.</li>' +
       '</ol></section>',
   )
-  parts.push(renderNavigation(order, edges))
+  parts.push(renderNavigation(order, scopedEdges))
   parts.push(renderTableOfContents(order))
 
   for (const group of order.groups) {
+    throwIfAborted(signal)
     parts.push(renderGroupStart(group))
 
     for (const block of group.blocks) {
+      throwIfAborted(signal)
       parts.push(
         block.node.type === 'single'
-          ? await renderSingle(block, context)
-          : await renderFlow(block, context),
+          ? renderSingle(block, context)
+          : renderFlow(block, context),
       )
     }
 
@@ -616,7 +806,7 @@ export async function buildHtmlExport(projectId: string): Promise<Blob> {
   }
 
   parts.push(
-    `<script type="application/json" id="flow-data">${renderFlowData(projectName, exportedAt, order, assetMap, edges)}</script>`,
+    `<script type="application/json" id="flow-data">${renderFlowData(projectName, exportedAt, order, assetMap, scopedEdges)}</script>`,
   )
   parts.push('</body></html>')
 
