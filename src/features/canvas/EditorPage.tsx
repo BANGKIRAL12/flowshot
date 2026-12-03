@@ -1,8 +1,11 @@
-import { ArrowLeft, Layers } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { ArrowLeft, Download, Layers } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 import { ThemeToggle } from '@/app/ThemeToggle'
 import { useToast } from '@/app/Toast'
+import { getProject } from '@/db/repo'
+import { buildProjectZip } from '@/features/export/zip'
+import { downloadBlob, slugifyName } from '@/lib/download'
 import { strings } from '@/lib/strings'
 import { shouldWarnLowQuota } from '@/lib/storage'
 import { useProjectStore } from '@/store/projectStore'
@@ -24,9 +27,35 @@ export function EditorPage({ projectId }: EditorPageProps) {
   const storeProjectId = useProjectStore((state) => state.projectId)
   const loadStatus = useProjectStore((state) => state.loadStatus)
   const hydratedProjectId = useRef<string | null>(null)
+  const [savingZip, setSavingZip] = useState(false)
 
   const ready = loadStatus === 'siap' && storeProjectId === projectId
   const failed = loadStatus === 'galat' && storeProjectId === projectId
+
+  const handleSaveZip = async () => {
+    if (savingZip) {
+      return
+    }
+
+    setSavingZip(true)
+
+    try {
+      const [blob, project] = await Promise.all([
+        buildProjectZip(projectId),
+        getProject(projectId),
+      ])
+      const name =
+        project === undefined || project.name.trim() === ''
+          ? strings.ekspor.tanpaNama
+          : project.name
+      downloadBlob(blob, `${slugifyName(name)}.zip`)
+      showToast(strings.editor.toast.simpanZipSukses, 'sukses')
+    } catch {
+      showToast(strings.editor.toast.simpanZipGagal, 'galat')
+    } finally {
+      setSavingZip(false)
+    }
+  }
 
   useEffect(() => {
     if (hydratedProjectId.current === projectId) {
@@ -83,7 +112,18 @@ export function EditorPage({ projectId }: EditorPageProps) {
             </p>
           </div>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleSaveZip()}
+            disabled={!ready || savingZip}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Download size={14} aria-hidden="true" />
+            {savingZip ? strings.editor.menyimpanZip : strings.editor.simpanZip}
+          </button>
+          <ThemeToggle />
+        </div>
       </header>
 
       {ready ? (

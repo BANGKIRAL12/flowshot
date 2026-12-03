@@ -6,7 +6,7 @@ import {
   Plus,
   RefreshCw,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 
 import { ThemeToggle } from '@/app/ThemeToggle'
 import { useToast } from '@/app/Toast'
@@ -18,6 +18,8 @@ import {
   listProjects,
   renameProject,
 } from '@/db/repo'
+import { buildProjectZip, importProjectZip, ZipImportError } from '@/features/export/zip'
+import { downloadBlob, slugifyName } from '@/lib/download'
 import { strings } from '@/lib/strings'
 import type { Project } from '@/types/model'
 
@@ -35,6 +37,21 @@ function normalizeProjectName(name: string): string {
   return trimmed.length > 0 ? trimmed : strings.beranda.tanpaNama
 }
 
+function importErrorMessage(error: unknown): string {
+  if (error instanceof ZipImportError) {
+    switch (error.code) {
+      case 'NO_MANIFEST':
+        return strings.beranda.toast.imporTanpaManifest
+      case 'NEWER_SCHEMA':
+        return strings.beranda.toast.imporSkemaBaru
+      case 'BAD_ZIP':
+        return strings.beranda.toast.imporRusak
+    }
+  }
+
+  return strings.beranda.toast.imporGagal
+}
+
 export function HomePage() {
   const { showToast } = useToast()
   const [projects, setProjects] = useState<Project[]>([])
@@ -42,6 +59,7 @@ export function HomePage() {
   const [nameDialog, setNameDialog] = useState<NameDialogState | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [busy, setBusy] = useState(false)
+  const importRef = useRef<HTMLInputElement>(null)
 
   const loadProjects = useCallback(
     async (mode: 'awal' | 'segarkan' = 'segarkan') => {
@@ -146,6 +164,49 @@ export function HomePage() {
     }
   }
 
+  const handleImportClick = () => {
+    if (!busy) {
+      importRef.current?.click()
+    }
+  }
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+
+    if (file === undefined) {
+      return
+    }
+
+    setBusy(true)
+
+    try {
+      const projectId = await importProjectZip(file)
+      showToast(strings.beranda.toast.imporSukses, 'sukses')
+      navigate(`/p/${projectId}`)
+    } catch (error) {
+      showToast(importErrorMessage(error), 'galat')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleSaveZip = async (project: Project) => {
+    setBusy(true)
+
+    try {
+      const blob = await buildProjectZip(project.id)
+      const name =
+        project.name.trim() === '' ? strings.beranda.tanpaNama : project.name
+      downloadBlob(blob, `${slugifyName(name)}.zip`)
+      showToast(strings.beranda.toast.simpanZipSukses, 'sukses')
+    } catch {
+      showToast(strings.beranda.toast.simpanZipGagal, 'galat')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleSeed = async () => {
     if (!import.meta.env.DEV) {
       return
@@ -203,17 +264,24 @@ export function HomePage() {
                 {strings.dev.dataUji}
               </button>
             ) : null}
-            <span title={strings.beranda.segera} className="inline-flex">
-              <button
-                type="button"
-                disabled
-                aria-label={`${strings.beranda.impor} (${strings.beranda.segera})`}
-                className={secondaryButtonClass}
-              >
-                <FileArchive size={16} aria-hidden="true" />
-                {strings.beranda.impor}
-              </button>
-            </span>
+            <button
+              type="button"
+              onClick={handleImportClick}
+              disabled={busy}
+              aria-label={strings.beranda.imporZip}
+              title={strings.beranda.imporZip}
+              className={secondaryButtonClass}
+            >
+              <FileArchive size={16} aria-hidden="true" />
+              {strings.beranda.impor}
+            </button>
+            <input
+              ref={importRef}
+              type="file"
+              accept=".zip,application/zip"
+              onChange={(event) => void handleImportFile(event)}
+              className="sr-only"
+            />
             <button type="button" onClick={openCreateDialog} className={primaryButtonClass}>
               <Plus size={16} aria-hidden="true" />
               {strings.beranda.proyekBaru}
@@ -294,6 +362,7 @@ export function HomePage() {
                 project={project}
                 onRename={(item) => setNameDialog({ mode: 'ganti', project: item })}
                 onDuplicate={(item) => void handleDuplicate(item)}
+                onSaveZip={(item) => void handleSaveZip(item)}
                 onDelete={(item) => setDeleteTarget(item)}
               />
             ))}

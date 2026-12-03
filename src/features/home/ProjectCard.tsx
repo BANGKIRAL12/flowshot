@@ -1,4 +1,4 @@
-import { Copy, Layers, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Copy, Download, Layers, MoreVertical, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { formatDateTime } from '@/lib/format'
@@ -11,10 +11,17 @@ type ProjectCardProps = {
   project: Project
   onRename: (project: Project) => void
   onDuplicate: (project: Project) => void
+  onSaveZip: (project: Project) => void
   onDelete: (project: Project) => void
 }
 
-export function ProjectCard({ project, onRename, onDuplicate, onDelete }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  onRename,
+  onDuplicate,
+  onSaveZip,
+  onDelete,
+}: ProjectCardProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -115,6 +122,18 @@ export function ProjectCard({ project, onRename, onDuplicate, onDelete }: Projec
             >
               <Copy size={14} aria-hidden="true" />
               {strings.beranda.duplikat}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false)
+                onSaveZip(project)
+              }}
+              className={menuItemClass}
+            >
+              <Download size={14} aria-hidden="true" />
+              {strings.beranda.simpanZip}
             </button>
             <button
               type="button"

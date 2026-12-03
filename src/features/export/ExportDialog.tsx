@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '@/app/Dialog'
 import { useToast } from '@/app/Toast'
 import { getProject } from '@/db/repo'
+import { downloadBlob, slugifyName } from '@/lib/download'
 import { formatBytes } from '@/lib/format'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
@@ -20,6 +21,7 @@ import {
   type ExportProgress,
 } from './estimate'
 import { buildHtmlExport } from './html'
+import { buildMarkdownZip } from './markdown'
 
 type ExportDialogProps = {
   open: boolean
@@ -28,16 +30,6 @@ type ExportDialogProps = {
 
 type ScopeKind = 'semua' | 'folder' | 'terpilih'
 type FormatKind = 'html' | 'markdown'
-
-function slugify(name: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-
-  return slug === '' ? 'flowshot' : slug
-}
 
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
@@ -159,35 +151,33 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     const controller = new AbortController()
     abortRef.current = controller
 
+    const isMarkdown = format === 'markdown'
+    const builder = isMarkdown ? buildMarkdownZip : buildHtmlExport
+
     try {
       const [blob, project] = await Promise.all([
-        buildHtmlExport(projectId, options, setProgress, controller.signal),
+        builder(projectId, options, setProgress, controller.signal),
         getProject(projectId),
       ])
       const name =
         project === undefined || project.name.trim() === ''
           ? strings.ekspor.tanpaNama
           : project.name
-      const url = URL.createObjectURL(blob)
+      downloadBlob(blob, `${slugifyName(name)}${isMarkdown ? '.zip' : '.html'}`)
 
-      try {
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `${slugify(name)}.html`
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      }
-
-      showToast(strings.ekspor.sukses, 'sukses')
+      showToast(
+        isMarkdown ? strings.ekspor.suksesMarkdown : strings.ekspor.sukses,
+        'sukses',
+      )
       onClose()
     } catch (error) {
       if (isAbortError(error)) {
         showToast(strings.ekspor.dibatalkan, 'info')
       } else {
-        showToast(strings.ekspor.gagal, 'galat')
+        showToast(
+          isMarkdown ? strings.ekspor.gagalMarkdown : strings.ekspor.gagal,
+          'galat',
+        )
       }
     } finally {
       abortRef.current = null
@@ -311,16 +301,15 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             />
             <span>{strings.ekspor.formatHtml}</span>
           </label>
-          <label className="flex items-center gap-2 text-sm text-text-muted opacity-60">
+          <label className="flex items-center gap-2 text-sm text-text">
             <input
               type="radio"
               name="export-format"
               checked={format === 'markdown'}
               onChange={() => setFormat('markdown')}
-              disabled
+              disabled={busy}
             />
             <span>{strings.ekspor.formatMarkdown}</span>
-            <span className="text-xs">({strings.ekspor.formatMarkdownSegera})</span>
           </label>
         </fieldset>
 
