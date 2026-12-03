@@ -15,14 +15,20 @@ import { strings } from '@/lib/strings'
 
 export type ToastTipe = 'info' | 'sukses' | 'galat'
 
+export type ToastAction = {
+  label: string
+  onClick: () => void
+}
+
 type ToastItem = {
   id: number
   pesan: string
   tipe: ToastTipe
+  aksi?: ToastAction
 }
 
 type ToastContextValue = {
-  showToast: (pesan: string, tipe?: ToastTipe) => void
+  showToast: (pesan: string, tipe?: ToastTipe, aksi?: ToastAction) => void
   dismissToast: (id: number) => void
 }
 
@@ -45,10 +51,11 @@ const colorByType: Record<ToastTipe, string> = {
 type ToastProps = {
   pesan: string
   tipe: ToastTipe
+  aksi?: ToastAction
   onDismiss: () => void
 }
 
-export function Toast({ pesan, tipe, onDismiss }: ToastProps) {
+export function Toast({ pesan, tipe, aksi, onDismiss }: ToastProps) {
   const Icon = iconByType[tipe]
 
   return (
@@ -61,7 +68,18 @@ export function Toast({ pesan, tipe, onDismiss }: ToastProps) {
         aria-hidden="true"
         className={['mt-0.5 shrink-0', colorByType[tipe]].join(' ')}
       />
-      <p className="min-w-0 flex-1 text-sm">{pesan}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm">{pesan}</p>
+        {aksi ? (
+          <button
+            type="button"
+            onClick={aksi.onClick}
+            className="mt-2 rounded-[6px] bg-primary px-2.5 py-1 text-xs font-medium text-on-primary transition-colors hover:opacity-90"
+          >
+            {aksi.label}
+          </button>
+        ) : null}
+      </div>
       <button
         type="button"
         aria-label={strings.toast.tutup}
@@ -90,11 +108,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const showToast = useCallback(
-    (pesan: string, tipe: ToastTipe = 'info') => {
+    (pesan: string, tipe: ToastTipe = 'info', aksi?: ToastAction) => {
       const id = nextId.current
       nextId.current += 1
 
-      setToasts((current) => [...current, { id, pesan, tipe }])
+      setToasts((current) => [...current, { id, pesan, tipe, aksi }])
+
+      if (aksi) {
+        return
+      }
 
       const timer = setTimeout(() => {
         dismissToast(id)
@@ -128,6 +150,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={toast.id}
             pesan={toast.pesan}
             tipe={toast.tipe}
+            aksi={toast.aksi}
             onDismiss={() => dismissToast(toast.id)}
           />
         ))}

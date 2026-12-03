@@ -307,6 +307,10 @@ export const strings = {
       galat: 'Galat',
     },
   },
+  pwa: {
+    versiBaru: 'Versi baru tersedia — muat ulang',
+    muatUlang: 'Muat ulang',
+  },
   dialog: {
     tutup: 'Tutup dialog',
   },
