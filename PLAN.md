@@ -175,4 +175,5 @@ Estimasi: **R** = ringan, **S** = sedang, **T** = tinggi (satu sesi agent; T bis
 - Catatan S07: `FlowStep` menambah field `code` agar kode gambar (`B05.1`) tetap melekat saat urutan berubah.
 - Catatan S08: tombol Delete untuk folder dicegah agar penghapusan selalu lewat dialog (anak tidak menjadi yatim).
 - [x] S11  - [x] S12  - [x] S13  - [x] S14  - [x] S15
-- [x] S16  - [x] S17  - [ ] S18  - [ ] S19
+- [x] S16  - [x] S17  - [x] S18  - [ ] S19
+- Catatan S18: `--text-muted` mode terang digelapkan ke #6F6862 dan token `--warning` ditambahkan agar semua teks ≥ 4,5:1.

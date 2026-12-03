@@ -130,6 +130,7 @@ export function SingleNode({
           <div
             role="button"
             tabIndex={0}
+            aria-label={strings.pratinjau.buka}
             title={strings.pratinjau.buka}
             onDoubleClick={(event) => {
               event.preventDefault()
@@ -137,7 +138,8 @@ export function SingleNode({
               openPreview({ nodeId: id, stepIndex: null })
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
                 openPreview({ nodeId: id, stepIndex: null })
               }
             }}

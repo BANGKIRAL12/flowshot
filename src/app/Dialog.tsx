@@ -143,6 +143,7 @@ export function Dialog({
           <button
             type="button"
             aria-label={strings.dialog.tutup}
+            title={strings.dialog.tutup}
             onClick={onClose}
             className="rounded-[6px] p-1 text-text-muted transition-colors hover:text-text"
           >

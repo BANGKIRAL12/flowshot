@@ -21,6 +21,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { SettingsDialog } from '@/features/settings/SettingsDialog'
+import { motionDuration } from '@/lib/motion'
 import { strings } from '@/lib/strings'
 import { useHistoryStore } from '@/store/historyStore'
 import { useProjectStore, type SaveStatus } from '@/store/projectStore'
@@ -173,11 +174,11 @@ export function Toolbar({ instance, onSearch, onExport }: ToolbarProps) {
   }
 
   const zoomIn = () => {
-    void instance?.zoomIn({ duration: ZOOM_DURATION_MS })
+    void instance?.zoomIn({ duration: motionDuration(ZOOM_DURATION_MS) })
   }
 
   const zoomOut = () => {
-    void instance?.zoomOut({ duration: ZOOM_DURATION_MS })
+    void instance?.zoomOut({ duration: motionDuration(ZOOM_DURATION_MS) })
   }
 
   const fitView = () => {
@@ -185,7 +186,10 @@ export function Toolbar({ instance, onSearch, onExport }: ToolbarProps) {
       return
     }
 
-    void instance.fitView({ padding: FIT_VIEW_PADDING, duration: ZOOM_DURATION_MS })
+    void instance.fitView({
+      padding: FIT_VIEW_PADDING,
+      duration: motionDuration(ZOOM_DURATION_MS),
+    })
   }
 
   return (

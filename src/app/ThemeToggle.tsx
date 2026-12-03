@@ -52,6 +52,7 @@ export function ThemeToggle() {
           <button
             key={value}
             type="button"
+            aria-label={label}
             aria-pressed={active}
             title={label}
             onClick={() => setTheme(value)}

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 
+import { motionDuration } from '@/lib/motion'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
 import type { AppEdge, AppNode } from '@/types/model'
@@ -15,10 +16,6 @@ import { ZOOM_DURATION_MS } from './constants'
 
 type FolderPanelProps = {
   instance: ReactFlowInstance<AppNode, AppEdge> | null
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 function nodeTitle(node: AppNode): string {
@@ -55,7 +52,7 @@ export function FolderPanel({ instance }: FolderPanelProps) {
       return
     }
 
-    const duration = prefersReducedMotion() ? 0 : ZOOM_DURATION_MS
+    const duration = motionDuration(ZOOM_DURATION_MS)
 
     if (node.type === 'folder') {
       void instance.fitView({
@@ -91,7 +88,7 @@ export function FolderPanel({ instance }: FolderPanelProps) {
         aria-label={strings.panelFolder.buka}
         title={strings.panelFolder.buka}
         onClick={() => setOpen(true)}
-        className="absolute left-4 top-4 z-10 inline-flex items-center gap-2 rounded-[14px] border border-border bg-surface px-3 py-2 text-xs font-medium text-text shadow-[0_2px_8px_rgba(120,80,20,.08)] transition-colors hover:border-primary"
+        className="absolute left-3 top-20 z-10 inline-flex items-center gap-2 lg:left-4 lg:top-20 rounded-[14px] border border-border bg-surface px-3 py-2 text-xs font-medium text-text shadow-[0_2px_8px_rgba(120,80,20,.08)] transition-colors hover:border-primary"
       >
         <PanelLeftOpen size={15} aria-hidden="true" />
         <Folder size={14} aria-hidden="true" className="text-text-muted" />
@@ -106,7 +103,7 @@ export function FolderPanel({ instance }: FolderPanelProps) {
   return (
     <aside
       aria-label={strings.panelFolder.judul}
-      className="absolute left-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[248px] flex-col overflow-hidden rounded-[16px] border border-border bg-surface shadow-[0_2px_8px_rgba(120,80,20,.08)]"
+      className="absolute left-3 top-20 z-10 flex max-h-[calc(100%-6rem)] w-[248px] flex-col lg:left-4 lg:top-20 overflow-hidden rounded-[16px] border border-border bg-surface shadow-[0_2px_8px_rgba(120,80,20,.08)]"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -147,6 +144,11 @@ export function FolderPanel({ instance }: FolderPanelProps) {
                           : strings.panelFolder.lipatFolder
                       }
                       aria-expanded={!isCollapsed}
+                      title={
+                        isCollapsed
+                          ? strings.panelFolder.bukaFolder
+                          : strings.panelFolder.lipatFolder
+                      }
                       onClick={() =>
                         setCollapsed((current) => ({
                           ...current,
@@ -164,6 +166,7 @@ export function FolderPanel({ instance }: FolderPanelProps) {
                     <button
                       type="button"
                       aria-label={`${strings.panelFolder.bukaFolder}: ${folder.data.code} ${nodeTitle(folder)}`}
+                      title={`${strings.panelFolder.bukaFolder}: ${folder.data.code} ${nodeTitle(folder)}`}
                       onClick={() => focusNode(folder)}
                       className="flex min-w-0 flex-1 items-center gap-1.5 rounded-[8px] px-1.5 py-1 text-left transition-colors hover:bg-surface-2"
                     >
@@ -187,6 +190,7 @@ export function FolderPanel({ instance }: FolderPanelProps) {
                           <button
                             type="button"
                             aria-label={`${strings.panelFolder.bukaBlock}: ${block.data.code} ${nodeTitle(block)}`}
+                            title={`${strings.panelFolder.bukaBlock}: ${block.data.code} ${nodeTitle(block)}`}
                             onClick={() => focusNode(block)}
                             className="flex w-full min-w-0 items-center gap-1.5 rounded-[8px] px-1.5 py-1 text-left transition-colors hover:bg-surface-2"
                           >

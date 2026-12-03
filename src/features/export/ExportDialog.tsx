@@ -220,7 +220,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     estimate?.level === 'danger'
       ? 'text-accent'
       : estimate?.level === 'warn'
-        ? 'text-primary'
+        ? 'text-warning'
         : 'text-secondary'
 
   const EstimateIcon =
@@ -453,7 +453,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             </p>
           ) : null}
           {estimate?.level === 'warn' ? (
-            <p className="mt-1 text-xs text-primary">
+            <p className="mt-1 text-xs text-warning">
               {strings.ekspor.estimasiWarn}
             </p>
           ) : null}

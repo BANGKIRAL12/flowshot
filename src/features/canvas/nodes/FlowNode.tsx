@@ -222,6 +222,16 @@ export function FlowNode({
                           )
                         }
                         onDrop={(event) => handleStepDrop(event, index)}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`${strings.pratinjau.buka}: ${step.code}`}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            openPreview({ nodeId: id, stepIndex: index })
+                          }
+                        }}
                         onDoubleClick={(event) => {
                           event.preventDefault()
                           event.stopPropagation()

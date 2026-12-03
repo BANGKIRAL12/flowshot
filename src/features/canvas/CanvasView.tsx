@@ -28,6 +28,7 @@ import {
   PAN_ACTIVATION_KEY,
   useHotkeys,
 } from '@/lib/hotkeys'
+import { motionDuration } from '@/lib/motion'
 import { strings } from '@/lib/strings'
 import { useHistoryStore } from '@/store/historyStore'
 import { useProjectStore } from '@/store/projectStore'
@@ -476,15 +477,18 @@ export function CanvasView() {
       return
     }
 
-    void instance.fitView({ padding: FIT_VIEW_PADDING, duration: ZOOM_DURATION_MS })
+    void instance.fitView({
+      padding: FIT_VIEW_PADDING,
+      duration: motionDuration(ZOOM_DURATION_MS),
+    })
   }, [instance])
 
   const handleZoomIn = useCallback(() => {
-    void instance?.zoomIn({ duration: ZOOM_DURATION_MS })
+    void instance?.zoomIn({ duration: motionDuration(ZOOM_DURATION_MS) })
   }, [instance])
 
   const handleZoomOut = useCallback(() => {
-    void instance?.zoomOut({ duration: ZOOM_DURATION_MS })
+    void instance?.zoomOut({ duration: motionDuration(ZOOM_DURATION_MS) })
   }, [instance])
 
   useHotkeys({

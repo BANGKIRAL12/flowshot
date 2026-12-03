@@ -7,11 +7,12 @@
   --surface-2: #F3EEE6;
   --border: #E7DFD3;
   --text: #292524;
-  --text-muted: #78716C;
+  --text-muted: #6F6862;
   --primary: #D97706;
   --on-primary: #292524;
   --secondary: #0F766E;
   --accent: #BE123C;
+  --warning: #92400E;
   --dot-grid: #E0D8CB;
   --minimap-mask: rgba(250, 247, 242, 0.6);
 
@@ -29,6 +30,7 @@
   --on-primary: #1C1917;
   --secondary: #2DD4BF;
   --accent: #FB7185;
+  --warning: #F59E0B;
   --dot-grid: #3A3431;
   --minimap-mask: rgba(28, 25, 23, 0.6);
 
@@ -46,6 +48,7 @@
   --color-on-primary: var(--on-primary);
   --color-secondary: var(--secondary);
   --color-accent: var(--accent);
+  --color-warning: var(--warning);
   --color-dot-grid: var(--dot-grid);
 
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
@@ -97,4 +100,16 @@ textarea {
   background-color: var(--bg);
   background-image: radial-gradient(var(--dot-grid) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

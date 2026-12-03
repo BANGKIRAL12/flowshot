@@ -86,7 +86,7 @@ export function PropertiesPanel() {
   return (
     <aside
       aria-label={strings.properti.judul}
-      className="absolute right-4 top-4 z-10 flex max-h-[calc(100%-2rem)] w-[300px] flex-col overflow-y-auto rounded-[16px] border border-border bg-surface p-3 shadow-[0_2px_8px_rgba(120,80,20,.08)]"
+      className="absolute right-3 top-20 z-10 flex max-h-[calc(100%-16rem)] w-[300px] flex-col lg:right-4 lg:top-20 overflow-y-auto rounded-[16px] border border-border bg-surface p-3 shadow-[0_2px_8px_rgba(120,80,20,.08)]"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="min-w-0">

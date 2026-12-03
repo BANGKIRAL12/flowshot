@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 
 import { Dialog } from '@/app/Dialog'
+import { motionDuration } from '@/lib/motion'
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
 import type { AppEdge, AppNode } from '@/types/model'
@@ -27,10 +28,6 @@ type SearchDialogProps = {
   open: boolean
   onClose: () => void
   instance: ReactFlowInstance<AppNode, AppEdge> | null
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 function nodeTitle(node: AppNode): string {
@@ -73,7 +70,7 @@ export function SearchDialog({ open, onClose, instance }: SearchDialogProps) {
         const height = internal.measured.height ?? 0
         const position = internal.internals.positionAbsolute
         const zoom = Math.max(useProjectStore.getState().viewport.zoom, 1)
-        const duration = prefersReducedMotion() ? 0 : FLY_DURATION_MS
+        const duration = motionDuration(FLY_DURATION_MS)
 
         void instance.setCenter(
           position.x + width / 2,

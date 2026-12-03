@@ -13,6 +13,16 @@ import { useProjectStore } from '@/store/projectStore'
 import { useUiStore } from '@/store/uiStore'
 import type { Asset } from '@/types/model'
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'video[controls]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
 function useFrameAssets(framesKey: string): Asset[] {
   const [frames, setFrames] = useState<Asset[]>([])
 
@@ -64,6 +74,8 @@ function FrameThumb({
   return (
     <button
       type="button"
+      aria-label={`${strings.pratinjau.frameKunci} ${formatDuration(ts)}`}
+      title={`${strings.pratinjau.frameKunci} ${formatDuration(ts)}`}
       onClick={() => onSelect(ts)}
       className="group flex w-28 shrink-0 flex-col gap-1 rounded-[8px] border border-white/15 bg-white/5 p-1 text-left transition-colors hover:border-primary"
     >
@@ -92,6 +104,7 @@ export function PreviewModal() {
   )
   const videoRef = useRef<HTMLVideoElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
 
   const steps = node?.type === 'flow' ? node.data.steps : []
   const requestedStep = preview?.stepIndex ?? 0
@@ -122,6 +135,41 @@ export function PreviewModal() {
         event.preventDefault()
         event.stopPropagation()
         closePreview()
+        return
+      }
+
+      if (event.key !== 'Tab') {
+        return
+      }
+
+      const root = rootRef.current
+
+      if (root === null) {
+        return
+      }
+
+      const focusable = Array.from(
+        root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter((element) => element.getClientRects().length > 0)
+
+      if (focusable.length === 0) {
+        event.preventDefault()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+      const inside = active instanceof Node && root.contains(active)
+
+      if (event.shiftKey) {
+        if (!inside || active === first) {
+          event.preventDefault()
+          last.focus()
+        }
+      } else if (!inside || active === last) {
+        event.preventDefault()
+        first.focus()
       }
     }
 
@@ -160,6 +208,7 @@ export function PreviewModal() {
 
   return createPortal(
     <div
+      ref={rootRef}
       role="dialog"
       aria-modal="true"
       aria-label={strings.pratinjau.judul}

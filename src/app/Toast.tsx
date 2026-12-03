@@ -83,6 +83,7 @@ export function Toast({ pesan, tipe, aksi, onDismiss }: ToastProps) {
       <button
         type="button"
         aria-label={strings.toast.tutup}
+        title={strings.toast.tutup}
         onClick={onDismiss}
         className="rounded-[6px] p-1 text-text-muted transition-colors hover:text-text"
       >

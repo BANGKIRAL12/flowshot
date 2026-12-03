@@ -92,6 +92,11 @@ export const strings = {
       deskripsi: 'Dokumen proyek tidak dapat dibaca dari penyimpanan lokal.',
       aksi: 'Coba lagi',
     },
+    layarKecil: {
+      judul: 'Gunakan layar lebih besar untuk mengedit',
+      deskripsi:
+        'Editor memerlukan lebar layar minimal 768 px. Beranda tetap dapat dipakai di perangkat ini.',
+    },
     toolbar: {
       wilayah: 'Alat canvas',
       tambahBlock: 'Tambah Block Tunggal',

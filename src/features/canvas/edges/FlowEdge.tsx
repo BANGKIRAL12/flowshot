@@ -1,5 +1,5 @@
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from '@xyflow/react'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { strings } from '@/lib/strings'
 import { useProjectStore } from '@/store/projectStore'
@@ -47,7 +47,10 @@ export function FlowEdge({
     }
   }, [editing])
 
-  const startEdit = (event: MouseEvent<Element>) => {
+  const startEdit = (event: {
+    preventDefault: () => void
+    stopPropagation: () => void
+  }) => {
     event.preventDefault()
     event.stopPropagation()
     setDraft(label)
@@ -138,6 +141,11 @@ export function FlowEdge({
             <button
               type="button"
               title={strings.edge.editHint}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  startEdit(event)
+                }
+              }}
               onDoubleClick={startEdit}
               className="block max-w-[220px] truncate rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-[11px] text-text shadow-[0_2px_8px_rgba(120,80,20,.12)]"
             >

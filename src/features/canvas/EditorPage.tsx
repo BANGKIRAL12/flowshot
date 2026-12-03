@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Layers } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Download, Layers, Monitor } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { ThemeToggle } from '@/app/ThemeToggle'
@@ -19,6 +19,35 @@ type EditorPageProps = {
 function AutosaveController({ projectId }: { projectId: string }) {
   useAutosave(projectId)
   return null
+}
+
+function EditorSkeleton() {
+  return (
+    <div
+      role="status"
+      className="canvas-dots relative h-full w-full overflow-hidden p-6"
+    >
+      <span className="sr-only">{strings.editor.memuat}</span>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 flex flex-col items-center justify-center gap-6"
+      >
+        <div className="h-12 w-72 max-w-full animate-pulse rounded-[24px] border border-border bg-surface" />
+        <div className="flex flex-wrap justify-center gap-6">
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              className="w-[240px] max-w-[45vw] animate-pulse rounded-[16px] border border-border bg-surface p-3"
+            >
+              <div className="h-32 rounded-[8px] bg-surface-2" />
+              <div className="mt-3 h-4 w-2/3 rounded bg-surface-2" />
+              <div className="mt-2 h-3 w-1/2 rounded bg-surface-2" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function EditorPage({ projectId }: EditorPageProps) {
@@ -126,31 +155,52 @@ export function EditorPage({ projectId }: EditorPageProps) {
         </div>
       </header>
 
-      {ready ? (
-        <main className="relative min-h-0 flex-1">
-          <CanvasView />
-        </main>
-      ) : failed ? (
-        <main className="canvas-dots flex flex-1 items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-[16px] border border-border bg-surface p-6 text-center shadow-sm">
-            <h1 className="text-xl font-medium">{strings.editor.galat.judul}</h1>
-            <p className="mt-2 text-sm text-text-muted">{strings.editor.galat.deskripsi}</p>
-            <button
-              type="button"
-              onClick={() => void hydrate(projectId)}
-              className="mt-4 rounded-[10px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+      <main className="relative min-h-0 flex-1">
+        <div className="hidden h-full md:block">
+          {ready ? (
+            <CanvasView />
+          ) : failed ? (
+            <div className="canvas-dots flex h-full items-center justify-center p-6">
+              <div className="w-full max-w-md rounded-[16px] border border-border bg-surface p-6 text-center shadow-sm">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
+                  <AlertTriangle size={22} aria-hidden="true" className="text-accent" />
+                </span>
+                <h1 className="mt-3 text-xl font-medium">{strings.editor.galat.judul}</h1>
+                <p className="mt-2 text-sm text-text-muted">
+                  {strings.editor.galat.deskripsi}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void hydrate(projectId)}
+                  className="mt-4 rounded-[10px] bg-primary px-4 py-2 text-sm font-medium text-on-primary transition-opacity hover:opacity-90"
+                >
+                  {strings.editor.galat.aksi}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <EditorSkeleton />
+          )}
+        </div>
+
+        <div className="flex h-full items-center justify-center p-6 md:hidden">
+          <div className="w-full max-w-sm rounded-[16px] border border-border bg-surface p-6 text-center shadow-sm">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
+              <Monitor size={22} aria-hidden="true" className="text-primary" />
+            </span>
+            <h1 className="mt-3 text-xl font-medium">{strings.editor.layarKecil.judul}</h1>
+            <p className="mt-2 text-sm text-text-muted">
+              {strings.editor.layarKecil.deskripsi}
+            </p>
+            <a
+              href="#/"
+              className="mt-4 inline-flex items-center justify-center rounded-[10px] border border-border bg-surface-2 px-4 py-2 text-sm font-medium text-text transition-colors hover:border-primary"
             >
-              {strings.editor.galat.aksi}
-            </button>
+              {strings.common.kembaliKeBeranda}
+            </a>
           </div>
-        </main>
-      ) : (
-        <main className="canvas-dots flex flex-1 items-center justify-center p-6">
-          <p role="status" className="text-sm text-text-muted">
-            {strings.editor.memuat}
-          </p>
-        </main>
-      )}
+        </div>
+      </main>
     </div>
   )
 }

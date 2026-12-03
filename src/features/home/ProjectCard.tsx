@@ -85,6 +85,7 @@ export function ProjectCard({
         <button
           type="button"
           aria-label={`${strings.beranda.menu}: ${displayName}`}
+          title={`${strings.beranda.menu}: ${displayName}`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
